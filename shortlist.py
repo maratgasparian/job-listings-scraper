@@ -4,13 +4,14 @@ A normal search runs this on its own. The rules live in shortlist_defaults.yaml
 and can be overridden under shortlist: in config.yaml. Nothing here calls a
 paid service or an AI API.
 
-Indeed rows are often a short preview. This module does not open Indeed job
-pages. When the same role at the same company has a longer description from
-another site, that text is used for the years and language checks, and the
-reason says so. LinkedIn descriptions that are still missing are read from
-the public job page, one at a time, with a pause, and stored in a cache.
-That request sends the project's own User-Agent. It does not pretend to be
-another browser.
+The spreadsheet keeps a short preview. Scoring uses the full posting text
+saved during the search, or the same text later from description_cache.json.
+This module does not open Indeed job pages. When the same role at the same
+company has a longer description from another site, that text is used for
+the years and language checks, and the reason says so. LinkedIn descriptions
+that are still missing are read from the public job page, one at a time,
+with a pause, and stored in a cache. That request sends the project's own
+User-Agent. It does not pretend to be another browser.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import json
 import re
 import time
 from collections import Counter
+from datetime import date
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
 from html.parser import HTMLParser
@@ -123,6 +125,7 @@ _N_YEARS_EXP = re.compile(
     r"(?P<a>\d+)\s*(?:\+|plus)?\s*"
     r"(?:years?|yrs?|jahre(?:n)?|jaar|ans|anni|años|anos|lat)\s+"
     r"(?:of\s+|de\s+|di\s+|d['’]\s*)?"
+    r"(?:[a-z]+\s+){0,3}"
     r"(?:experience|experiencia|expérience|ervaring|erfahrung|berufserfahrung|esperienza)\b",
     re.I,
 )
@@ -203,6 +206,29 @@ _EXPERIENCE_CUES = (
     "as a product manager",
     "as a project manager",
     "in a pmo",
+    "similar role",
+    "similar position",
+    "similar job",
+    "relevant experience",
+)
+_SOFT_YEAR_CUES = (
+    "preferred",
+    "preferably",
+    "ideally",
+    "nice to have",
+    "nice-to-have",
+    "a plus",
+    "plus point",
+    "desirable",
+    "advantageous",
+    "beneficial",
+    "wunschenswert",
+    "wünschenswert",
+    "von vorteil",
+)
+_CEILING_YEAR = re.compile(
+    r"(?:less than|fewer than|under|up to|at most|no more than|maximum of|max\.?)\s+$",
+    re.I,
 )
 _COMPANY_AGE_CUES = (
     "we've",
@@ -475,7 +501,10 @@ def required_years(text: str) -> int | None:
             if pattern in (_PLUS, _RANGE) and not (
                 _looks_like_experience(_nearby(text, match.start(), match.end()))
                 or _has_experience_word(match.group(0))
+                or pattern is _PLUS
             ):
+                continue
+            if _soft_or_ceiling_years(text, match.start(), match.end()):
                 continue
             years = int(match.group("a"))
             end = match.groupdict().get("b")
@@ -486,7 +515,11 @@ def required_years(text: str) -> int | None:
     for match in _WORD_YEARS.finditer(text):
         sentence = _sentence(text, match.start(), match.end())
         window = _nearby(text, match.start(), match.end())
-        if _looks_like_company_age(sentence) or not _looks_like_experience(window):
+        if (
+            _looks_like_company_age(sentence)
+            or not _looks_like_experience(window)
+            or _soft_or_ceiling_years(text, match.start(), match.end())
+        ):
             continue
         word = match.group("w").lower().replace("ü", "u")
         mapped = _YEAR_WORDS.get(word) or _YEAR_WORDS.get(match.group("w").lower())
@@ -528,6 +561,15 @@ def _looks_like_experience(snippet: str) -> bool:
 def _has_experience_word(text: str) -> bool:
     lower = text.lower()
     return any(word in lower for word in _EXPERIENCE_WORDS)
+
+
+def _soft_or_ceiling_years(text: str, start: int, end: int) -> bool:
+    """True when the years are a preference or a ceiling, not a hard minimum."""
+    before = text[max(0, start - 24) : start]
+    if _CEILING_YEAR.search(before):
+        return True
+    sentence = _sentence(text, start, end).casefold()
+    return any(cue in sentence for cue in _SOFT_YEAR_CUES)
 
 
 def detect_language(text: str) -> tuple[str | None, float]:
@@ -671,9 +713,8 @@ def score_row(row: dict, rules: Rules) -> tuple[int, str]:
         junior_points = weights.get("junior_posting", 16)
         junior_why = f"the posting says {evidence}"
     elif kind == "years":
-        years = required_years(body) or 0
-        key = "junior_years_1" if years <= 1 else "junior_years_2"
-        junior_points = weights.get(key, 14)
+        # Years are scored once, in the experience block below.
+        junior_points = 0
         junior_why = f"asks for {evidence}"
     else:
         junior_points = 0
@@ -694,7 +735,22 @@ def score_row(row: dict, rules: Rules) -> tuple[int, str]:
     lang_points, lang_why = _language_score(row, rules)
     loc_points, loc_why = _location_score(row, rules)
     key_points, key_why = _keyword_score(f"{title} {body}", rules)
-    total = max(0, min(100, role_points + junior_points + exp_points + lang_points + loc_points + key_points))
+    extra_points, extra_why = _detail_score(row, rules)
+    fit_points, fit_why = _fit_score(row, rules)
+    total = max(
+        0,
+        min(
+            100,
+            role_points
+            + junior_points
+            + exp_points
+            + lang_points
+            + loc_points
+            + key_points
+            + extra_points
+            + fit_points,
+        ),
+    )
     bits = [role_why]
     bits.append(junior_why or "seniority not stated")
     if exp_why and exp_why not in (junior_why or ""):
@@ -705,6 +761,8 @@ def score_row(row: dict, rules: Rules) -> tuple[int, str]:
         bits.append(loc_why)
     if key_why:
         bits.append(f"keywords: {key_why}")
+    bits.extend(extra_why)
+    bits.extend(fit_why)
     status = clean_text(row.get("description_status"))
     if status == "snippet":
         bits.append(
@@ -734,8 +792,106 @@ def _role_score(title: str, role_searched: str, rules: Rules) -> tuple[int, str]
     if best:
         return best
     if role_searched and phrase_matches(title, role_searched):
-        return rules.weights.get("role_match", 30), f"matches the {role_searched} search"
+        points = rules.weights.get("role_match", 30)
+        why = f"matches the {role_searched} search"
+        if _exact_title(title, role_searched):
+            points += rules.weights.get("exact_title", 8)
+            why = f"exact match for the {role_searched} search"
+        return points, why
     return rules.weights.get("role_other", 8), "related role"
+
+
+def _exact_title(title: str, role_searched: str) -> bool:
+    """True when the title is the searched role, ignoring junior wording and punctuation."""
+    role_tokens = [token for token in normalise(role_searched) if token not in _TITLE_JUNIOR]
+    title_tokens = [
+        token
+        for token in normalise(title)
+        if token not in _TITLE_JUNIOR and token not in {"m", "w", "d", "f", "h", "x"}
+    ]
+    return bool(role_tokens) and title_tokens == role_tokens
+
+
+def _detail_score(row: dict, rules: Rules) -> tuple[int, list[str]]:
+    """Small points for a full text, a less crowded source, and a recent date."""
+    weights = rules.weights
+    points = 0
+    why: list[str] = []
+    status = clean_text(row.get("description_status"))
+    if status in {"snippet", "unverified"} or (
+        not status and len(_own_text(row)) <= rules.snippet_characters
+    ):
+        points += weights.get("snippet_only", 0)
+    else:
+        bonus = weights.get("full_description", 6)
+        if bonus:
+            points += bonus
+            why.append("full description")
+    source_type = clean_text(row.get("source_type")).casefold()
+    source = clean_text(row.get("source")).casefold()
+    if "company site" in source_type or source.endswith(" careers"):
+        bonus = weights.get("source_company", 6)
+        label = "company site"
+    elif "job board" in source_type:
+        bonus = weights.get("source_board", 4)
+        label = "job board"
+    elif "remote board" in source_type:
+        bonus = weights.get("source_remote", 2)
+        label = "remote board"
+    else:
+        bonus = weights.get("source_aggregator", 0)
+        label = ""
+    if bonus:
+        points += bonus
+        why.append(label)
+    age = _posted_age_days(clean_text(row.get("date_posted")))
+    if age is not None and age <= 7:
+        bonus = weights.get("recency_fresh", 5)
+        if bonus:
+            points += bonus
+            why.append("posted this week")
+    elif age is not None and age <= 21:
+        bonus = weights.get("recency_recent", 3)
+        if bonus:
+            points += bonus
+            why.append("posted recently")
+    return points, why
+
+
+def _posted_age_days(value: str) -> int | None:
+    parts = value.split("-")
+    if len(parts) != 3 or not all(part.isdigit() for part in parts):
+        return None
+    try:
+        posted = date(int(parts[0]), int(parts[1]), int(parts[2]))
+    except ValueError:
+        return None
+    return (date.today() - posted).days
+
+
+def _fit_score(row: dict, rules: Rules) -> tuple[int, list[str]]:
+    """Lower a poor visa or language fit. Hard dropping stays opt-in."""
+    points = 0
+    why: list[str] = []
+    visa = clean_text(row.get("visa_fit"))
+    language = clean_text(row.get("language_fit"))
+    if visa == "Says no sponsorship":
+        points -= rules.weights.get("visa_blocked", 40)
+        why.append("says no sponsorship")
+    elif visa == "Sponsorship mentioned":
+        bonus = rules.weights.get("visa_mentioned", 4)
+        if bonus:
+            points += bonus
+            why.append("sponsorship mentioned")
+    if language.startswith("Needs "):
+        points -= rules.weights.get("language_blocked", 40)
+        why.append(language[0].lower() + language[1:] if language else language)
+    elif language.startswith("Posting in "):
+        # The unlisted-language penalty already covers a posting written
+        # in a language the person did not list. Mention it once.
+        if not any("did not list" in bit for bit in why):
+            why.append(language[0].lower() + language[1:])
+    return points, why
 
 
 def _language_score(row: dict, rules: Rules) -> tuple[int, str]:
@@ -839,8 +995,17 @@ def _keyword_score(text: str, rules: Rules) -> tuple[int, str]:
     return min(cap, each * len(hits)), ", ".join(hits[:4])
 
 
-def _body_text(row: dict) -> str:
+def _own_text(row: dict) -> str:
+    """Full posting text when the search saved it, otherwise the spreadsheet snippet."""
+    full = clean_text(row.get("_full_description"))
     own = clean_text(row.get("description"))
+    if len(full) > len(own):
+        return full
+    return own
+
+
+def _body_text(row: dict) -> str:
+    own = _own_text(row)
     twin = clean_text(row.get("twin_text"))
     if len(twin) > len(own):
         return twin
@@ -849,7 +1014,7 @@ def _body_text(row: dict) -> str:
 
 def _years_for(row: dict) -> int | None:
     found = []
-    for text in (clean_text(row.get("description")), clean_text(row.get("twin_text"))):
+    for text in (_own_text(row), clean_text(row.get("twin_text"))):
         years = required_years(text)
         if years is not None:
             found.append(years)
@@ -1049,6 +1214,22 @@ def save_cache(path: Path, cache: dict) -> None:
     path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
 
 
+def remember_full_descriptions(rows: list[dict], cache: dict) -> int:
+    """Copy full posting text into the cache, keyed by URL. Returns how many were stored."""
+    stored = 0
+    for row in rows:
+        url = clean_text(row.get("url"))
+        text = clean_text(row.get("_full_description"))
+        if not url or len(text) <= len(clean_text(row.get("description"))):
+            continue
+        previous = cache.get(url)
+        if isinstance(previous, str) and len(previous) >= len(text):
+            continue
+        cache[url] = text
+        stored += 1
+    return stored
+
+
 def _cache_text(cache: dict, url: str) -> str:
     value = cache.get(url)
     if isinstance(value, str) and value.strip():
@@ -1067,7 +1248,7 @@ def _is_linkedin(row: dict) -> bool:
 
 
 def _short_text(row: dict, rules: Rules) -> bool:
-    return len(clean_text(row.get("description"))) <= rules.snippet_characters
+    return len(_own_text(row)) <= rules.snippet_characters
 
 
 def enrich_descriptions(
@@ -1088,9 +1269,9 @@ def enrich_descriptions(
     pause = rules.pause_seconds if pause_seconds is None else pause_seconds
     for row in rows:
         cached = _cache_text(cache, clean_text(row.get("url")))
-        own = clean_text(row.get("description"))
+        own = _own_text(row)
         if cached and len(cached) > len(own):
-            row["description"] = cached
+            row["_full_description"] = cached
             row["description_status"] = "cached"
         elif own:
             row["description_status"] = "present"
@@ -1115,7 +1296,7 @@ def enrich_descriptions(
         print(f"  Reading LinkedIn description {index + 1}/{len(pending)}...", flush=True)
         text = fetch_linkedin_description(url, get, sleeper, pause=pause)
         if text:
-            row["description"] = text
+            row["_full_description"] = text
             row["description_status"] = "fetched"
             cache[url] = text
             fetched += 1
@@ -1150,7 +1331,7 @@ def _mark_short_rows(rows: list[dict], rules: Rules) -> None:
             continue
         if not _short_text(row, rules):
             continue
-        if clean_text(row.get("description")):
+        if _own_text(row):
             row["description_status"] = "snippet"
         else:
             row["description_status"] = "unverified"
@@ -1215,13 +1396,13 @@ def match_twins(rows: list[dict], snippet_characters: int = 280) -> int:
                     continue
                 if not _places_compatible(row, other):
                     continue
-                other_text = clean_text(other.get("description"))
+                other_text = _own_text(other)
                 if len(other_text) <= snippet_characters:
                     continue
                 if len(other_text) > len(best):
                     best = other_text
                     source = _source_label(clean_text(other.get("source")))
-            own = clean_text(row.get("description"))
+            own = _own_text(row)
             if best and len(best) > len(own) + 40:
                 row["twin_text"] = best
                 row["twin_note"] = (
@@ -1263,7 +1444,7 @@ def _company_drop(row: dict, rules: Rules) -> str | None:
 
 def _country_drop(row: dict, rules: Rules) -> str | None:
     blob = f"{clean_text(row.get('location'))} {clean_text(row.get('place_searched'))}"
-    description = f"{clean_text(row.get('description'))} {clean_text(row.get('twin_text'))}".casefold()
+    description = f"{_own_text(row)} {clean_text(row.get('twin_text'))}".casefold()
     for country in rules.exclude_countries:
         if phrase_matches(blob, country):
             return f"excluded country ({country})"
@@ -1313,7 +1494,7 @@ def _role_identity(row: dict) -> tuple[str, ...]:
 
 def _richness(row: dict) -> tuple:
     """Prefer the row whose own text is longer, so the link matches the description."""
-    own = clean_text(row.get("description"))
+    own = _own_text(row)
     full = 0 if row.get("description_status") in {"snippet", "unverified"} else 1
     return (len(own), full, clean_text(row.get("date_posted")))
 
@@ -1351,14 +1532,24 @@ def collapse_same_city(rows: list[dict]) -> tuple[list[dict], int]:
 
 
 def _rank_key(row: dict) -> tuple:
-    """Higher is better. Equal scores prefer a closer role, a fuller text, then a newer date."""
+    """Higher is better. Poor visa or language fits stay behind equal scores."""
     full = 0 if row.get("description_status") in {"snippet", "unverified"} else 1
+    blocked = 0 if _fit_blocked(row) else 1
     return (
+        blocked,
         int(row.get("score") or 0),
         int(row.get("role_points") or 0),
         full,
         clean_text(row.get("date_posted")),
         len(_body_text(row)),
+    )
+
+
+def _fit_blocked(row: dict) -> bool:
+    visa = clean_text(row.get("visa_fit"))
+    language = clean_text(row.get("language_fit"))
+    return visa == "Says no sponsorship" or language.startswith("Needs ") or language.startswith(
+        "Posting in "
     )
 
 
@@ -1428,6 +1619,9 @@ def run_shortlist(
     funnel.append(("After title filter", len(kept)))
 
     cache = load_cache(Path(cache_path)) if cache_path else {}
+    remember_full_descriptions(kept, cache)
+    if cache_path and cache:
+        save_cache(Path(cache_path), cache)
     fetched, failed = enrich_descriptions(
         kept,
         rules,

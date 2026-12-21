@@ -399,6 +399,7 @@ def _run_search(
             "config.yaml, or raise posted_within_days."
         )
         return 0
+    _save_description_cache(settings, rows)
     if not shortlist_enabled:
         print("Shortlist is off for this run.")
         print(f"Full search: {settings.excel_path}")
@@ -408,6 +409,16 @@ def _run_search(
     if not _write_shortlist(settings, rows, allow_network=allow_network):
         return 1
     return 0
+
+
+def _save_description_cache(settings: Settings, rows: list[dict]) -> None:
+    """Keep full posting text beside the spreadsheet so --shortlist can score it."""
+    from shortlist import load_cache, output_paths, remember_full_descriptions, save_cache
+
+    _workbook, _funnel_json, _funnel_log, cache_path = output_paths(settings.csv_path)
+    cache = load_cache(cache_path)
+    if remember_full_descriptions(rows, cache):
+        save_cache(cache_path, cache)
 
 
 def _write_shortlist(settings: Settings, rows: list[dict], *, allow_network: bool) -> bool:

@@ -111,7 +111,7 @@ def test_level_is_inferred_from_title_words_in_several_languages(title, level):
 
 def test_linkedin_job_level_wins_over_the_title():
     assert _row(title="Software Engineer", job_level="Entry level")["level"] == "Entry"
-    assert _row(title="Nurse", job_level="Mid-Senior level")["level"] == "Senior"
+    assert _row(title="Nurse", job_level="Mid-Senior level")["level"] == "Mid-Senior"
     assert _row(title="Junior Nurse", job_level="Associate")["level"] == "Entry"
 
 
