@@ -38,6 +38,7 @@ from regions import (
     canonical_country,
     contains_phrase,
     english_name,
+    fold_text,
     looks_remote,
 )
 from listings import (
@@ -72,9 +73,9 @@ _RETRY_CAP_SECONDS = 30
 def http_get(url: str, sleep=time.sleep) -> bytes:
     """Download one public URL. Raises RuntimeError when the site says no.
 
-    A 429, a 5xx, or a timeout is tried up to 3 times. `sleep` is called with
-    the seconds to wait between tries so tests can record the waits instead of
-    pausing.
+    A 429, a 5xx, a timeout, or a transient URLError is tried up to 3 times.
+    `sleep` is called with the seconds to wait between tries so tests can
+    record the waits instead of pausing.
     """
     last_error: Exception | None = None
     for attempt in range(3):
@@ -114,7 +115,19 @@ def _read_url(url: str) -> bytes:
 def _should_retry(exc: Exception) -> bool:
     if isinstance(exc, urllib.error.HTTPError):
         return exc.code == 429 or 500 <= exc.code <= 599
-    return _is_timeout(exc)
+    if _is_timeout(exc):
+        return True
+    if isinstance(exc, urllib.error.URLError):
+        return not _is_certificate_error(exc)
+    return False
+
+
+def _is_certificate_error(exc: BaseException) -> bool:
+    text = str(exc).casefold()
+    reason = getattr(exc, "reason", None)
+    if reason is not None and reason is not exc:
+        text = f"{text} {reason}".casefold()
+    return "certificate" in text or "ssl" in text
 
 
 def _is_timeout(exc: BaseException) -> bool:
@@ -268,26 +281,56 @@ def _country_tokens(rules) -> set[str]:
     return tokens
 
 
-def _arbeitnow_place_ok(location: str, is_remote: bool, rules) -> bool:
-    """Keep Arbeitnow rows in the searched city, or in the country with no city.
-
-    classify_place keeps a row when any office phrase matches. The country
-    name is one of those phrases, so Cologne, Germany is kept for a Frankfurt
-    search, while a bare Munich is dropped because it names neither phrase.
-    This check is only for Arbeitnow. Company pages and remote boards stay
-    on classify_place.
-    """
-    if looks_remote(location, is_remote):
-        return True
+def _city_search(rules) -> bool:
+    """True when the user named at least one city, not only a country."""
     for _name, phrases in rules.offices:
         for phrase in phrases:
+            if not canonical_country(phrase):
+                return True
+    return False
+
+
+def _city_phrases(rules) -> tuple[str, ...]:
+    """City words and local spellings for every office in this search."""
+    from places import city_match_names
+
+    found: list[str] = []
+    seen: set[str] = set()
+    for name, phrases in rules.offices:
+        for phrase in (*phrases, name):
             if canonical_country(phrase):
                 continue
-            if contains_phrase(phrase, location):
-                return True
-    tokens = normalise(location)
+            for alias in city_match_names(phrase, rules.country) or (phrase,):
+                key = fold_text(alias)
+                if key and key not in seen:
+                    seen.add(key)
+                    found.append(alias)
+    return tuple(found)
+
+
+def city_place_ok(location: str, is_remote: bool, rules) -> bool:
+    """Keep a city search to that city, the country alone, or a remote role.
+
+    classify_place keeps a row when any office phrase matches. The country
+    name is one of those phrases, so Cologne, Germany would otherwise stay
+    in a Frankfurt search. A country-wide search has no city words, so this
+    check leaves those rows to classify_place.
+    """
+    if not _city_search(rules):
+        return True
+    if looks_remote(location, is_remote):
+        return True
+    text = str(location or "").strip()
+    if not text:
+        return True
+    for phrase in _city_phrases(rules):
+        if contains_phrase(phrase, text):
+            return True
+    tokens = normalise(text)
     allowed = _country_tokens(rules)
-    return bool(tokens) and all(token in allowed for token in tokens)
+    if tokens and all(token in allowed for token in tokens):
+        return True
+    return False
 
 
 def filter_board_jobs(
@@ -331,7 +374,9 @@ def filter_board_jobs(
         place = classify_place(location, is_remote, rules)
         if not place:
             continue
-        if _source_name(job) == "arbeitnow" and not _arbeitnow_place_ok(location, is_remote, rules):
+        if source_type in {"company site", "job board"} and not city_place_ok(
+            location, is_remote, rules
+        ):
             continue
         row = {
             "title": clean_text(job.get("title")),

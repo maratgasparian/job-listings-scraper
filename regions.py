@@ -150,6 +150,9 @@ COUNTRY_ALIASES = {
     "macedonia": "north macedonia",
     "republic of serbia": "serbia",
     "republic of armenia": "armenia",
+    "russia": "russia",
+    "ru": "russia",
+    "russian federation": "russia",
 }
 
 # A common native name, used when a remote advert writes the country that way.
@@ -170,7 +173,9 @@ NATIVE_NAMES = {
     "poland": "Polska",
     "spain": "España",
     "sweden": "Sverige",
-    "switzerland": "Schweiz",
+        "switzerland": "Schweiz",
+        "russia": "Россия",
+        "usa": "United States",
 }
 
 # Indeed codes that are in the EU or the EEA. Remote jobs for those countries
@@ -203,6 +208,7 @@ _ENGLISH_NAMES = {
     "uk": "United Kingdom",
     "usa": "United States",
     "türkiye": "Türkiye",
+    "russia": "Russia",
 }
 
 # Region words that are not Indeed countries, but show up in remote adverts.
@@ -350,10 +356,40 @@ def country_from_places(places) -> str | None:
             getattr(place, "indeed_location", ""),
             getattr(place, "linkedin_location", ""),
         ):
-            code = _country_in_text(str(text or ""))
+            code = country_from_location(str(text or ""))
             if code:
                 return code
     return None
+
+
+@lru_cache(maxsize=1)
+def _iso2_to_country() -> dict[str, str]:
+    path = Path(__file__).resolve().parent / "geodata" / "countries.yaml"
+    if not path.is_file():
+        return {}
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    found = {}
+    for key, entry in raw.items():
+        if isinstance(entry, dict) and entry.get("iso2"):
+            found[str(entry["iso2"]).upper()] = str(key)
+    return found
+
+
+@lru_cache(maxsize=1)
+def _us_state_index() -> tuple[frozenset[str], frozenset[str]]:
+    path = Path(__file__).resolve().parent / "geodata" / "us_states.yaml"
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    codes = frozenset(str(code).upper() for code in raw)
+    names = frozenset(fold_text(name) for name in raw.values())
+    return codes, names
+
+
+def _city_country(text: str) -> str | None:
+    try:
+        from places import country_of_city_text
+    except Exception:
+        return None
+    return country_of_city_text(text)
 
 
 def _country_in_text(text: str) -> str | None:
@@ -371,7 +407,39 @@ def _country_in_text(text: str) -> str | None:
             code = canonical_country(inner)
             if code:
                 return code
+    return _country_from_region_or_city(text, parts)
+
+
+def _country_from_region_or_city(text: str, parts: list[str]) -> str | None:
+    """US state names, ISO country codes, and a known city when no country is named."""
+    if not parts:
+        return _city_country(text)
+    last = parts[-1]
+    last_fold = fold_text(last)
+    state_codes, state_names = _us_state_index()
+    iso_country = _iso2_to_country().get(last.upper()) if len(last) == 2 and last.isalpha() else None
+    city_country = _city_country(parts[0])
+    if last_fold in state_names:
+        return "usa"
+    if len(parts) >= 3 and iso_country:
+        return iso_country
+    if len(last) == 2 and last.isalpha() and last.upper() in state_codes:
+        code = last.upper()
+        if city_country and city_country != "usa" and _iso2_to_country().get(code) == city_country:
+            return city_country
+        return "usa"
+    if iso_country:
+        return iso_country
+    if city_country:
+        return city_country
+    if len(parts) == 1:
+        return _city_country(text)
     return None
+
+
+def country_from_location(text: str) -> str | None:
+    """Country named or implied by a posting location."""
+    return _country_in_text(str(text or ""))
 
 
 def default_remote_regions(country: str) -> tuple[str, ...]:

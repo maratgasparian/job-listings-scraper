@@ -54,10 +54,10 @@ try:
     )
     from regions import (
         _EXTRA_REGIONS,
-        _country_in_text,
         _generic_remote,
         build_location_rules,
         contains_phrase,
+        country_from_location,
         excluded_region,
         is_home_region,
         matches_remote_region,
@@ -135,7 +135,7 @@ def _country_iso() -> dict[str, str]:
 
 def _place_country(place) -> str:
     for text in (place.name, place.indeed_location, place.linkedin_location):
-        found = _country_in_text(str(text or ""))
+        found = country_from_location(str(text or ""))
         if found:
             return found
     return ""
@@ -150,9 +150,14 @@ def _other_country(location: str, country: str) -> bool:
     match = _STATE_SUFFIX.search(location.strip())
     if match and country != "usa":
         code = match.group(1).upper()
-        if code in _us_state_codes() and code != _country_iso().get(country, ""):
+        city_country = country_from_location(location)
+        if (
+            code in _us_state_codes()
+            and code != _country_iso().get(country, "")
+            and city_country != country
+        ):
             return True
-    found = _country_in_text(location)
+    found = country_from_location(location)
     return bool(found) and found != country
 
 
@@ -193,7 +198,14 @@ def _names_other_region(location: str, rules) -> bool:
     return False
 
 
-def _outside_aggregator(location: str, place, settings, rules) -> bool:
+def _row_is_remote(row: dict | None) -> bool:
+    if not row:
+        return False
+    value = str(row.get("is_remote") or "").strip().casefold()
+    return value in {"yes", "true", "1", "remote"}
+
+
+def _outside_aggregator(location: str, place, settings, rules, row: dict | None = None) -> bool:
     """True when an Indeed or LinkedIn row is tied to somewhere else.
 
     An office search drops another country. A remote search does too, and
@@ -202,7 +214,9 @@ def _outside_aggregator(location: str, place, settings, rules) -> bool:
     """
     text = str(location or "")
     if not getattr(place, "remote", False):
-        return _other_country(text, _place_country(place))
+        if _other_country(text, _place_country(place)):
+            return True
+        return _other_city(text, place, settings, is_remote=_row_is_remote(row))
     country = _remote_country(place, settings)
     if rules is not None and excluded_region(text, rules):
         return True
@@ -211,6 +225,20 @@ def _outside_aggregator(location: str, place, settings, rules) -> bool:
     if rules is not None and _names_other_region(text, rules):
         return True
     return False
+
+
+def _other_city(location: str, place, settings, is_remote: bool = False) -> bool:
+    """True when a city search got a posting that names a different city."""
+    from boards import city_place_ok
+
+    rules = getattr(settings, "location_rules", None)
+    if rules is None:
+        country = _place_country(place) or str(getattr(settings, "country", None) or "")
+        places = getattr(settings, "places", None) or [place]
+        if not country:
+            return False
+        rules = build_location_rules(places, country, None)
+    return not city_place_ok(location, is_remote, rules)
 
 
 def collect_listings(
@@ -259,20 +287,32 @@ def collect_listings(
                 found = [row for row in found if passes_filters(row, settings.filters)]
                 filtered = True
             dropped_country = 0
+            dropped_city = 0
             # Indeed and LinkedIn are not checked by the company-page rules.
             # A row that names another country, or ends in a US state code
             # while this place is not in the US, does not belong in the file.
+            # A city search also drops a posting that names a different city.
             # A remote search uses the same country check, and also drops a
             # region the user did not ask for. "Remote" and "Worldwide" stay.
             rules = _rules_for_remote(settings, place) if place.remote else None
             kept = []
             for row in found:
-                if _outside_aggregator(str(row.get("location") or ""), place, settings, rules):
-                    dropped_country += 1
+                location = str(row.get("location") or "")
+                if _outside_aggregator(location, place, settings, rules, row):
+                    if (
+                        not place.remote
+                        and _other_city(
+                            location, place, settings, is_remote=_row_is_remote(row)
+                        )
+                        and not _other_country(location, _place_country(place))
+                    ):
+                        dropped_city += 1
+                    else:
+                        dropped_country += 1
                 else:
                     kept.append(row)
             found = kept
-            if filtered or dropped_country:
+            if filtered or dropped_country or dropped_city:
                 if filtered:
                     reason = "after filters" if limited else "with a matching title"
                     message = f"  Found {before}, kept {len(found)} {reason}"
@@ -280,6 +320,8 @@ def collect_listings(
                     message = f"  Found {before}, kept {len(found)}"
                 if dropped_country:
                     message += f", {dropped_country} dropped as another country"
+                if dropped_city:
+                    message += f", {dropped_city} dropped as another city"
                 print(message + ".", flush=True)
             else:
                 print(f"  Found {len(found)}.", flush=True)
@@ -361,8 +403,12 @@ def _run_search(
     rows = hide_poor_fits(rows, settings.candidate)
     failures = board_failures + aggregator_failures
     searches = len(_search_pairs(settings))
-    company_count = sum(1 for company in settings.companies or [] if company.enabled)
-    attempts = searches + (company_count if settings.company_pages_enabled else 0)
+    company_count = 0
+    if settings.company_pages_enabled:
+        from boards import select_companies
+
+        company_count = len(select_companies(settings.companies or [], settings.roles))
+    attempts = searches + company_count
     attempts += len(settings.remote_boards or [])
     attempts += len(getattr(settings, "job_boards", None) or [])
     if attempts and failures == attempts:

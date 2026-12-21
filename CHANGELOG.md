@@ -26,6 +26,11 @@
 
 ### Fixed
 
+- A city search drops an Indeed, LinkedIn, or company-page posting that names a different city in the same country. Local spellings such as Milano and Milan still match. A posting that only names the country, and a remote posting, stay.
+- Russia and US locations are recognised from local names, `ru`, and US state abbreviations. `exclude_countries` uses the same rules.
+- LinkedIn description fetches wait longer after HTTP 429 and do not open a page the search already saved in full. A block is still not retried.
+- A total download failure counts the company pages that were actually selected. `http_get` tries a transient network error again after a pause.
+- Clear sentences such as "We sponsor work visas." are read as sponsorship offered. A refusal is still not read as an offer.
 - A remote Indeed or LinkedIn search drops a posting that names another country. A posting that says Remote, or an allowed region such as Europe or Worldwide, is kept.
 - A job board outranks Indeed and LinkedIn when the same role is listed on both. The source type is `job board`.
 - LinkedIn description fetches send the project's User-Agent. They do not impersonate a browser. `curl_cffi` is not required.

@@ -156,6 +156,53 @@ def _http_error(code: int, retry_after: str | None = None, msg: str = "no") -> H
     return HTTPError("https://example.com/jobs", code, msg, headers, None)
 
 
+def test_offline_company_pages_count_only_the_selected_boards(tmp_path, capsys):
+    companies = "\n".join(
+        f"""  - name: Co {index:02d}
+    system: greenhouse
+    token: c{index:02d}
+    enabled: true
+    curated: true
+    families: [tech]
+    jobs_in_country: {index}"""
+        for index in range(1, 71)
+    )
+    config = _write_config(
+        tmp_path,
+        f"""
+roles: [Software Engineer]
+locations:
+  - name: Berlin, Germany
+    indeed_location: Berlin, Germany
+    linkedin_location: Berlin, Germany
+sources:
+  - id: company_pages
+    enabled: true
+    kind: company site
+companies:
+{companies}
+country: germany
+results_per_search: 5
+posted_within_days: 7
+pause_seconds: 1
+output:
+  directory: output
+  csv: jobs.csv
+  excel: jobs.xlsx
+  seen_file: data/seen_jobs.json
+""",
+    )
+    files = _result_files(tmp_path)
+    code = _run_search(config, fetch=_offline, getter=_offline)
+    captured = capsys.readouterr()
+    output_dir = tmp_path / "output"
+    assert code == 1
+    assert "Nothing was downloaded (no internet?)." in captured.out
+    assert f"Your previous results in {output_dir} were kept." in captured.out
+    for path, payload in files.items():
+        assert path.read_bytes() == payload
+
+
 def test_offline_run_keeps_previous_results(tmp_path, capsys):
     config = _search_config(tmp_path, remote=True)
     files = _result_files(tmp_path)
@@ -635,16 +682,12 @@ def test_http_get_retries_timeouts_then_returns_the_body(monkeypatch):
     assert sleeps == [2, 5]
 
 
-@pytest.mark.parametrize(
-    "exc",
-    [_http_error(404), URLError("Connection refused")],
-)
-def test_http_get_does_not_retry_ordinary_client_or_connection_errors(monkeypatch, exc):
+def test_http_get_does_not_retry_ordinary_client_errors(monkeypatch):
     calls = {"n": 0}
 
     def urlopen(_request, timeout=45, context=None):
         calls["n"] += 1
-        raise exc
+        raise _http_error(404)
 
     _patch_urlopen(monkeypatch, urlopen)
     sleeps = []
@@ -652,3 +695,19 @@ def test_http_get_does_not_retry_ordinary_client_or_connection_errors(monkeypatc
         http_get("https://example.com/jobs", sleep=sleeps.append)
     assert calls["n"] == 1
     assert sleeps == []
+
+
+def test_http_get_retries_transient_urlerror_then_returns_the_body(monkeypatch):
+    calls = {"n": 0}
+
+    def urlopen(_request, timeout=45, context=None):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise URLError("Connection refused")
+        return _Response(b"ok")
+
+    _patch_urlopen(monkeypatch, urlopen)
+    sleeps = []
+    assert http_get("https://example.com/jobs", sleep=sleeps.append) == b"ok"
+    assert calls["n"] == 3
+    assert sleeps == [2, 5]

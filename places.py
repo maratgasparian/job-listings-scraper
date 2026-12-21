@@ -170,6 +170,69 @@ def _indexes() -> tuple[dict[str, tuple[_City, ...]], dict[str, tuple[_City, ...
     )
 
 
+def _winning_city(city_text: str, country: str = "") -> _City | None:
+    """The GeoNames city a name refers to, or None when it is unknown or ambiguous."""
+    matches = _lookup(city_text, country)
+    if not matches:
+        return None
+    matches.sort(key=lambda city: city.population, reverse=True)
+    if len(matches) >= 2 and matches[0].population < 10 * matches[1].population:
+        return None
+    return matches[0]
+
+
+def city_match_names(place_text: str, country: str = "") -> tuple[str, ...]:
+    """City spellings that mean the same place, including local aliases.
+
+    Airport-style codes shorter than 4 letters are left out, so FRA does not
+    match an unrelated location.
+    """
+    text = "" if place_text is None else str(place_text).strip()
+    if not text:
+        return ()
+    city_part = text.split(",")[0].strip()
+    city_part = city_part.split("(")[0].strip() or city_part
+    found: list[str] = []
+    seen: set[str] = set()
+
+    def _add(value: str) -> None:
+        cleaned = " ".join(str(value).split())
+        key = norm(cleaned)
+        if not cleaned or not key or key in seen:
+            return
+        letters = "".join(char for char in key if char.isalnum())
+        if len(letters) < 4 and key != norm(city_part):
+            return
+        seen.add(key)
+        found.append(cleaned)
+
+    _add(city_part)
+    winner = _winning_city(city_part, country)
+    if winner is None and country:
+        winner = _winning_city(city_part, "")
+        if winner is not None and winner.country != country:
+            winner = None
+    if winner is None:
+        return tuple(found)
+    _add(winner.name)
+    _add(winner.asciiname)
+    _add(_display_city(winner.name))
+    for alias in winner.aliases:
+        _add(alias)
+    return tuple(found)
+
+
+def country_of_city_text(text: str) -> str | None:
+    """Country of a city name such as Moscow or Milano, or None when unknown."""
+    raw = "" if text is None else str(text).strip()
+    if not raw:
+        return None
+    city_part = raw.split(",")[0].strip()
+    city_part = city_part.split("(")[0].strip() or city_part
+    winner = _winning_city(city_part, "")
+    return None if winner is None else winner.country
+
+
 def _lookup(city_text: str, country: str) -> list[_City]:
     tier1, tier2 = _indexes()
     key = norm(city_text)

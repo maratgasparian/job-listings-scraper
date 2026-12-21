@@ -15,11 +15,14 @@ _CASES = [
     ("italy", "Milan, Italy", "Austin, Texas, United States", False),
     ("italy", "Milan, Italy", "Lugano, Switzerland", False),
     ("germany", "Berlin, Germany", "Berlin, Berlin, Germany", True),
-    ("germany", "Berlin, Germany", "Frankfurt, Hesse, DE", True),
+    ("germany", "Berlin, Germany", "Frankfurt, Hesse, DE", False),
+    ("germany", "Berlin, Germany", "Germany", True),
     ("germany", "Berlin, Germany", "Frankfort, KY", False),
     ("usa", "Austin, United States", "Austin, TX", True),
     ("netherlands", "Amsterdam, Netherlands", "Amsterdam, North Holland, Netherlands", True),
     ("netherlands", "Amsterdam, Netherlands", "Amsterdam, NY", False),
+    ("germany", "Germany", "Frankfurt, Hesse, DE", True),
+    ("italy", "Milan, Italy", "Rome, Italy", False),
 ]
 
 
@@ -79,8 +82,11 @@ def test_aggregator_location_guard(tmp_path, capsys, country, place_name, locati
     assert (len(rows) == 1) is kept
     if kept:
         assert "dropped as another country" not in output
+        assert "dropped as another city" not in output
     else:
-        assert "1 dropped as another country" in output
+        assert (
+            "1 dropped as another country" in output or "1 dropped as another city" in output
+        )
 
 
 _REMOTE_GERMANY = [
@@ -123,6 +129,13 @@ def test_remote_united_states_drops_europe(tmp_path, capsys):
         settings, _fetch("Remote"), pause=lambda _seconds: None
     )
     assert len(kept) == 1
+
+
+def test_moscow_russia_is_another_country_for_a_germany_search():
+    from scrape import _other_country
+
+    assert _other_country("Moscow, Russia", "germany") is True
+    assert _other_country("Москва, Россия", "germany") is True
 
 
 def test_remote_italy_drops_a_us_state_lookalike(tmp_path, capsys):

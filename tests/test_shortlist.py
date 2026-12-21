@@ -374,7 +374,7 @@ def test_description_fetch_retries_429_and_stops_on_403():
     )
     assert "4 years" in text
     assert calls["n"] == 2
-    assert sleeps == [2]
+    assert sleeps == [5]
 
     blocked = {"n": 0}
 
@@ -408,6 +408,90 @@ def test_excluded_company_and_country_are_removed():
     )
     assert result["funnel"][-1]["count"] == 1
     assert result["top"][0]["url"] == "https://example.com/c"
+
+
+def test_exclude_russia_and_usa_recognise_local_names_and_states():
+    russia = load_rules({"exclude_countries": ["russia"]})
+    usa = load_rules({"exclude_countries": ["usa"]})
+    kept_russia = run_shortlist(
+        [
+            _row(location="Moscow, Russia", place_searched="Moscow", url="https://example.com/ru1"),
+            _row(location="Москва, Россия", place_searched="Москва", url="https://example.com/ru2"),
+            _row(url="https://example.com/keep-ru"),
+        ],
+        russia,
+        skip_fetch=True,
+        pause_seconds=0,
+    )
+    kept_usa = run_shortlist(
+        [
+            _row(
+                location="San Francisco, United States",
+                place_searched="San Francisco",
+                url="https://example.com/us1",
+            ),
+            _row(location="Austin, TX", place_searched="Austin", url="https://example.com/us2"),
+            _row(url="https://example.com/keep-us"),
+        ],
+        usa,
+        skip_fetch=True,
+        pause_seconds=0,
+    )
+    assert kept_russia["funnel"][-1]["count"] == 1
+    assert kept_russia["top"][0]["url"] == "https://example.com/keep-ru"
+    assert kept_usa["funnel"][-1]["count"] == 1
+    assert kept_usa["top"][0]["url"] == "https://example.com/keep-us"
+
+
+def test_linkedin_full_text_from_the_search_is_not_fetched_again():
+    rules = load_rules()
+    snippet = "A" * 280
+    full = snippet + " The rest of the LinkedIn posting is already on this row."
+    calls = []
+
+    def explode(url):
+        calls.append(url)
+        raise AssertionError("should not fetch a LinkedIn description that is already full")
+
+    row = _row(
+        source="linkedin",
+        url="https://www.linkedin.com/jobs/view/555",
+        description=snippet,
+        _full_description=full,
+    )
+    result = run_shortlist([row], rules, get=explode, skip_fetch=False, pause_seconds=0)
+    assert calls == []
+    assert result["meta"]["Descriptions fetched this run"] == 0
+
+
+def test_linkedin_429_retries_the_same_page_with_a_longer_pause():
+    html = (
+        '<div class="show-more-less-html__markup">'
+        "<p>At least 4 years of experience in product management.</p></div>"
+    )
+    pages = []
+    sleeps = []
+
+    def get(url):
+        pages.append(url)
+        if len(pages) < 3:
+            return 429, ""
+        return 200, html
+
+    text = fetch_linkedin_description(
+        "https://www.linkedin.com/jobs/view/321",
+        get,
+        sleeps.append,
+        attempts=3,
+        pause=2,
+    )
+    assert "4 years" in text
+    assert pages == [
+        "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/321",
+        "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/321",
+        "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/321",
+    ]
+    assert sleeps == [5, 10]
 
 
 def test_defaults_are_on_without_a_config_block(tmp_path):
