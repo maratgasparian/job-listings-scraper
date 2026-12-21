@@ -274,3 +274,6 @@ belarus:
 albania:
   iso2: AL
   names: [albania, albanie, albanien]
+russia:
+  iso2: RU
+  names: [russia, russian federation, ru, россия, российская федерация, рф]

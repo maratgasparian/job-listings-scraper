@@ -22,6 +22,8 @@ from enrichment import detect_visa
         ("Applicants must hold a valid work permit.", "No sponsorship"),
         ("You must be eligible to work in the EU.", "No sponsorship"),
         ("We sponsor visas. Relocation package included.", "Sponsorship offered"),
+        ("We sponsor work visas.", "Sponsorship offered"),
+        ("We are happy to sponsor visas.", "Sponsorship offered"),
         ("The role is based in Berlin.", "Unknown"),
         ("Visa sponsorship is not available", "No sponsorship"),
         ("Visa sponsorship is not available for this role.", "No sponsorship"),

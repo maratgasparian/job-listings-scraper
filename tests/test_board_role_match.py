@@ -109,7 +109,7 @@ def test_arbeitnow_keeps_the_searched_city_or_the_country_alone(tmp_path, case):
     assert bool(kept) is case["kept"]
 
 
-def test_company_pages_still_keep_another_city_in_the_country(tmp_path):
+def test_company_pages_drop_another_city_in_the_country(tmp_path):
     settings = _settings(tmp_path, "risk manager")
     job, source_type = _row(
         "company",
@@ -118,7 +118,15 @@ def test_company_pages_still_keep_another_city_in_the_country(tmp_path):
         False,
     )
     kept = filter_board_jobs([job], settings, source_type)
-    assert [row["location"] for row in kept] == ["Cologne, North Rhine-Westphalia, Germany"]
+    assert kept == []
+
+
+def test_company_pages_keep_the_searched_city_and_the_country_alone(tmp_path):
+    settings = _settings(tmp_path, "risk manager")
+    frankfurt, source_type = _row("company", "HR Manager", "Frankfurt am Main", False)
+    country_only, _ = _row("company", "HR Manager", "Germany", False)
+    kept = filter_board_jobs([frankfurt, country_only], settings, source_type)
+    assert [row["location"] for row in kept] == ["Frankfurt am Main", "Germany"]
 
 
 class _Body:

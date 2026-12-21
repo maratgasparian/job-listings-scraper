@@ -1114,6 +1114,17 @@ def linkedin_job_id(url: str) -> str:
     return match.group(1) if match else ""
 
 
+def _linkedin_retry_wait(pause: float, attempt: int, too_many: bool) -> float:
+    """Seconds to wait before the next LinkedIn description try.
+
+    HTTP 429 waits longer than a brief outage, and never more than a minute.
+    """
+    if too_many:
+        base = max(float(pause or 1), 5.0)
+        return min(60.0, base * (2 ** attempt))
+    return retry_delay(pause, attempt)
+
+
 def fetch_linkedin_description(
     url: str,
     get,
@@ -1124,8 +1135,8 @@ def fetch_linkedin_description(
     """Read one public LinkedIn job description.
 
     get(url) returns (status code, body) or raises. 429 and brief outages are
-    retried with a pause. A refusal (403) is not retried. Returns '' when the
-    page cannot be read.
+    retried with a pause. A 429 stays on the same public page and waits longer.
+    A refusal (403) is not retried. Returns '' when the page cannot be read.
     """
     job_id = linkedin_job_id(url)
     if not job_id:
@@ -1134,24 +1145,33 @@ def fetch_linkedin_description(
         f"https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{job_id}",
         url,
     )
+    page_index = 0
     for attempt in range(max(1, attempts)):
-        page = pages[min(attempt, len(pages) - 1)]
+        page = pages[min(page_index, len(pages) - 1)]
         try:
             status, body = get(page)
         except Exception as exc:
             if transient_reason(exc) is None or attempt == attempts - 1:
                 return ""
-            sleeper(retry_delay(pause, attempt))
+            too_many = transient_reason(exc) == "too many requests"
+            sleeper(_linkedin_retry_wait(pause, attempt, too_many))
             continue
         if status == 200:
             text = description_from_html(body or "")
             if text:
                 return text
+            if page_index < len(pages) - 1:
+                page_index += 1
+                continue
+            return ""
         elif _status_reason(status) is None or attempt == attempts - 1:
             return ""
         if attempt == attempts - 1:
             return ""
-        sleeper(retry_delay(pause, attempt))
+        too_many = status == 429
+        if not too_many and page_index < len(pages) - 1:
+            page_index += 1
+        sleeper(_linkedin_retry_wait(pause, attempt, too_many))
     return ""
 
 
@@ -1251,6 +1271,22 @@ def _short_text(row: dict, rules: Rules) -> bool:
     return len(_own_text(row)) <= rules.snippet_characters
 
 
+def _needs_linkedin_fetch(row: dict, rules: Rules, cache: dict) -> bool:
+    """True when a LinkedIn row still lacks posting text longer than the snippet."""
+    url = clean_text(row.get("url"))
+    if not _is_linkedin(row) or not url:
+        return False
+    if not _short_text(row, rules):
+        return False
+    cached = _cache_text(cache, url)
+    if cached and len(cached) > rules.snippet_characters:
+        return False
+    full = clean_text(row.get("_full_description"))
+    if full and len(full) > rules.snippet_characters:
+        return False
+    return True
+
+
 def enrich_descriptions(
     rows: list[dict],
     rules: Rules,
@@ -1287,7 +1323,7 @@ def enrich_descriptions(
     pending = [
         row
         for row in rows
-        if _is_linkedin(row) and _short_text(row, rules) and clean_text(row.get("url"))
+        if _needs_linkedin_fetch(row, rules, cache)
     ]
     fetched = failed = 0
     consecutive = 0
@@ -1443,15 +1479,31 @@ def _company_drop(row: dict, rules: Rules) -> str | None:
 
 
 def _country_drop(row: dict, rules: Rules) -> str | None:
+    from regions import canonical_country, country_from_location
+
     blob = f"{clean_text(row.get('location'))} {clean_text(row.get('place_searched'))}"
     description = f"{_own_text(row)} {clean_text(row.get('twin_text'))}".casefold()
+    found = {
+        country_from_location(clean_text(row.get("location"))),
+        country_from_location(clean_text(row.get("place_searched"))),
+        country_from_location(blob),
+    }
+    found.discard(None)
     for country in rules.exclude_countries:
+        wanted = canonical_country(country) or country.casefold()
+        if wanted in found:
+            return f"excluded country ({country})"
         if phrase_matches(blob, country):
             return f"excluded country ({country})"
         folded = country.casefold()
-        for pattern in (f"based in {folded}", f"headquartered in {folded}", f"hq in {folded}"):
-            if pattern in description:
-                return f"excluded country ({country})"
+        aliases = {folded, wanted}
+        english = canonical_country(country)
+        if english:
+            aliases.add(english)
+        for alias in aliases:
+            for pattern in (f"based in {alias}", f"headquartered in {alias}", f"hq in {alias}"):
+                if pattern in description:
+                    return f"excluded country ({country})"
     return None
 
 

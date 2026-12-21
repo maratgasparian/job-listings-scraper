@@ -31,6 +31,11 @@ def test_aliases_map_to_indeed_country_codes():
     assert canonical_country("Serbia") == "serbia"
     assert canonical_country("Georgia") == "georgia"
     assert canonical_country("narnia") is None
+    assert canonical_country("russia") == "russia"
+    assert canonical_country("россия") == "russia"
+    assert canonical_country("ru") == "russia"
+    assert canonical_country("usa") == "usa"
+    assert canonical_country("us") == "usa"
 
 
 def test_remote_regions_include_europe_only_for_an_eu_country():
