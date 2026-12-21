@@ -62,6 +62,14 @@ def test_required_years_ignores_company_history_and_reads_ranges():
         "mindestens 3 Jahre Berufserfahrung": 3,
         "minimaal 2 jaar ervaring": 2,
         "almeno 10 anni di esperienza in ambito Digital Product Management": 10,
+        "3 years of relevant experience": 3,
+        "4+ years in a similar role": 4,
+        "2+ yrs": 2,
+        "less than 3 years of experience": None,
+        "up to 2 years of experience": None,
+        "3 years of experience preferred": None,
+        "ideally 5 years of experience": None,
+        "nice to have: 4 years of experience": None,
     }
     for text, expect in samples.items():
         assert required_years(text) == expect, text
@@ -115,12 +123,119 @@ def test_missing_years_are_not_described_as_junior():
 
 def test_two_stated_years_count_as_evidence():
     rules = load_rules()
-    _score, reason = score_row(
+    two_score, reason = score_row(
         _row(description=ENGLISH + " You have 2 years of experience in product management."),
+        rules,
+    )
+    plain_score, _plain = score_row(_row(description=ENGLISH), rules)
+    junior_score, _junior = score_row(
+        _row(title="Junior Product Manager", description=ENGLISH),
         rules,
     )
     assert "asks for 2 years" in reason.casefold()
     assert "no 3" not in reason.casefold()
+    # Years are scored once. A junior title and a 2-year posting should not land on one pile.
+    assert two_score != junior_score
+    assert two_score > plain_score
+
+
+def test_preferred_years_are_not_a_hard_drop(tmp_path):
+    rules = load_rules()
+    result = run_shortlist(
+        [
+            _row(
+                description=ENGLISH + " 5 years of experience preferred.",
+                url="https://example.com/preferred",
+            ),
+            _row(
+                description=ENGLISH + " Must have 5 years of experience.",
+                url="https://example.com/required",
+            ),
+        ],
+        rules,
+        skip_fetch=True,
+        pause_seconds=0,
+        output_path=tmp_path / "out.xlsx",
+    )
+    urls = {item["url"] for item in result["top"]}
+    assert "https://example.com/preferred" in urls
+    assert "https://example.com/required" not in urls
+
+
+def test_full_text_drops_years_the_snippet_hides(tmp_path):
+    from listings import row_from_hit
+
+    long_desc = (
+        "Join our product team in Berlin. You will work with design, engineering, and customers. "
+        "The role is collaborative and fast-paced. " * 8
+    ) + " Requirements: 5+ years of experience in product management."
+    row = row_from_hit(
+        {
+            "title": "Product Manager",
+            "company": "Acme",
+            "location": "Berlin, Germany",
+            "description": long_desc,
+            "job_url": "https://example.com/job/full",
+            "site": "indeed",
+            "date_posted": "2026-12-01",
+        },
+        "Product Manager",
+        "Berlin, Germany",
+        280,
+    )
+    assert len(row["description"]) <= 280
+    assert "5+" not in row["description"]
+    result = run_shortlist(
+        [row],
+        load_rules(),
+        skip_fetch=True,
+        pause_seconds=0,
+        output_path=tmp_path / "out.xlsx",
+    )
+    assert result["funnel"][-1]["count"] == 0
+    assert result["drop_reasons"]["experience"]
+
+
+def test_shortlist_reads_full_text_from_the_description_cache(tmp_path):
+    snippet = "Join our product team in Berlin. You will work with design and engineering."
+    full = snippet + " " + ("The role is collaborative. " * 12) + "Requires 6 years of experience."
+    cache = tmp_path / "description_cache.json"
+    url = "https://example.com/jobs/cached"
+    cache.write_text('{"%s": "%s"}' % (url, full), encoding="utf-8")
+    result = run_shortlist(
+        [_row(description=snippet, url=url, source="indeed")],
+        load_rules(),
+        cache_path=cache,
+        skip_fetch=True,
+        pause_seconds=0,
+    )
+    assert result["funnel"][-1]["count"] == 0
+    assert any("6" in reason for reason in result["drop_reasons"]["experience"])
+
+
+def test_visa_and_language_blockers_rank_below_a_clear_fit():
+    rules = load_rules({"top_n": 3})
+    blocked = _row(
+        company="Blocked",
+        url="https://example.com/blocked",
+        visa_fit="Says no sponsorship",
+        language_fit="Needs German",
+        description=ENGLISH,
+    )
+    clear = _row(
+        company="Clear",
+        url="https://example.com/clear",
+        visa_fit="Not stated",
+        language_fit="OK",
+        description=ENGLISH,
+    )
+    result = run_shortlist([blocked, clear], rules, skip_fetch=True, pause_seconds=0)
+    assert result["top"][0]["url"].endswith("/clear")
+    blocked_row = next(item for item in result["top"] if item["url"].endswith("/blocked"))
+    clear_row = next(item for item in result["top"] if item["url"].endswith("/clear"))
+    assert blocked_row["score"] < clear_row["score"]
+    assert "no sponsorship" in blocked_row["reason"].casefold()
+    assert result["funnel"][-1]["count"] == 2
 
 
 def test_twin_description_supplies_the_years_the_snippet_missed(tmp_path):
@@ -445,8 +560,9 @@ def test_equal_scores_put_a_fuller_newer_posting_first():
     )
     # The short text is a snippet, so the fuller posting ranks first even though it is older.
     result = run_shortlist([newer, older], rules, skip_fetch=True, pause_seconds=0)
-    assert result["top"][0]["score"] == result["top"][1]["score"]
+    assert result["top"][0]["score"] > result["top"][1]["score"]
     assert result["top"][0]["url"].endswith("/old")
+    assert "full description" in result["top"][0]["reason"].casefold()
     same_day = run_shortlist(
         [
             _row(title="Designer", company="A", role_searched="Designer", description=ENGLISH, date_posted="2026-11-02", url="https://example.com/a"),

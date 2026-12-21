@@ -23,6 +23,20 @@ from enrichment import detect_visa
         ("You must be eligible to work in the EU.", "No sponsorship"),
         ("We sponsor visas. Relocation package included.", "Sponsorship offered"),
         ("The role is based in Berlin.", "Unknown"),
+        ("Visa sponsorship is not available", "No sponsorship"),
+        ("Visa sponsorship is not available for this role.", "No sponsorship"),
+        ("Visa sponsorship is not offered.", "No sponsorship"),
+        ("Visa sponsorship is not offered for this role.", "No sponsorship"),
+        (
+            "Visa sponsorship available. Applicants must have the right to work.",
+            "Unknown",
+        ),
+        ("Relocation support is available.", "Unknown"),
+        ("supporto per il trasferimento", "Unknown"),
+        ("Offriamo supporto per il trasferimento.", "Unknown"),
+        ("wsparcie relokacji", "Unknown"),
+        ("Oferujemy wsparcie relokacji.", "Unknown"),
+        ("apoio a realocacao", "Unknown"),
     ],
 )
 def test_a_refusal_is_not_read_as_sponsorship(text, expected):

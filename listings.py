@@ -24,6 +24,7 @@ __all__ = [
     "excluded_region",
     "identity_keys",
     "listing_key",
+    "plain_text",
     "roles_for_title",
     "row_from_hit",
     "snippet",
@@ -77,13 +78,8 @@ def clean_text(value: object) -> str:
 _HTML_TAG = re.compile(r"(?is)<!--.*?-->|</?[a-z][a-z0-9]*\b[^<>]*>")
 
 
-def snippet(value: object, limit: int = 280) -> str:
-    """A short plain-text preview of a job description.
-
-    Job sites send HTML or Markdown. Excel is easier to scan when that
-    is flattened to one paragraph and cut on a word boundary. Entities
-    such as ``&amp;`` are decoded. A comparison such as ``5 < 10`` is kept.
-    """
+def plain_text(value: object) -> str:
+    """Plain posting text with HTML and Markdown flattened, not shortened."""
     text = clean_text(value)
     if not text:
         return ""
@@ -91,7 +87,17 @@ def snippet(value: object, limit: int = 280) -> str:
     text = _HTML_TAG.sub(" ", text)
     text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
     text = text.replace("**", "").replace("__", "")
-    text = re.sub(r"\s+", " ", text).strip()
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def snippet(value: object, limit: int = 280) -> str:
+    """A short plain-text preview of a job description.
+
+    Job sites send HTML or Markdown. Excel is easier to scan when that
+    is flattened to one paragraph and cut on a word boundary. Entities
+    such as ``&amp;`` are decoded. A comparison such as ``5 < 10`` is kept.
+    """
+    text = plain_text(value)
     if len(text) <= limit:
         return text
     # Keep one character free for the ellipsis, and don't cut mid-word
@@ -270,6 +276,8 @@ def row_from_hit(hit: dict, role: str, place: str, snippet_characters: int) -> d
         "source_type": clean_text(hit.get("source_type")) or "aggregator",
         "url": clean_text(hit.get("url") or hit.get("job_url")),
         "description": snippet(hit.get("description"), snippet_characters),
+        # Kept off the spreadsheet. The shortlist scores this full text.
+        "_full_description": plain_text(hit.get("description")),
         "role_searched": role,
         "place_searched": place,
         "salary": described["salary"],
@@ -314,6 +322,8 @@ def _merge_rows(current: dict, incoming: dict) -> dict:
     merged["source"] = _join_unique(winner.get("source", ""), other.get("source", ""), ", ")
     if len(other.get("description") or "") > len(merged.get("description") or ""):
         merged["description"] = other["description"]
+    if len(other.get("_full_description") or "") > len(merged.get("_full_description") or ""):
+        merged["_full_description"] = other["_full_description"]
     if not merged.get("date_posted") and other.get("date_posted"):
         merged["date_posted"] = other["date_posted"]
     merged["_keys"] = identity_keys(current) | identity_keys(incoming) | identity_keys(merged)

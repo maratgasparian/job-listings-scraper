@@ -104,3 +104,18 @@ weights:
   # Subtracted when the posting is in a language the person did not list.
   # The row stays in the full list unless they asked to hide poor fits.
   unlisted_language: 40
+  # Small spreads so Top-N is not a pile of identical scores.
+  exact_title: 8
+  full_description: 6
+  snippet_only: 0
+  source_company: 6
+  source_board: 4
+  source_remote: 2
+  source_aggregator: 0
+  recency_fresh: 5
+  recency_recent: 3
+  visa_mentioned: 4
+  # Subtracted when the person needs a visa or a language the posting requires.
+  # The row stays unless they asked to hide poor fits.
+  visa_blocked: 40
+  language_blocked: 40

@@ -18,7 +18,7 @@ from matching import normalise, phrase_matches, sequence_matches
 
 
 JOB_TYPES = ("Full-time", "Part-time", "Contract", "Internship", "Temporary")
-LEVELS = ("Entry", "Senior", "Unknown")
+LEVELS = ("Entry", "Mid-Senior", "Senior", "Unknown")
 
 # python-jobspy's own yearly multipliers. Hourly uses 40 hours * 52 weeks.
 YEARLY_FACTOR = {
@@ -244,10 +244,21 @@ def jobspy_job_type(name: str) -> str:
 
 
 def canonical_level(value: object) -> str:
-    """Entry, Senior, or Unknown. A blank string when the text is not a level."""
-    key = _text(value).casefold()
+    """Entry, Mid-Senior, Senior, or Unknown. A blank string when the text is not a level."""
+    key = _text(value).casefold().replace("_", " ")
+    key = " ".join(key.replace("-", " ").split())
+    aliases = {
+        "entry": "Entry",
+        "entry level": "Entry",
+        "mid senior": "Mid-Senior",
+        "mid senior level": "Mid-Senior",
+        "senior": "Senior",
+        "unknown": "Unknown",
+    }
+    if key in aliases:
+        return aliases[key]
     for level in LEVELS:
-        if level.casefold() == key:
+        if level.casefold() == _text(value).casefold():
             return level
     return ""
 
@@ -387,16 +398,26 @@ def _matched_level(text: object, signals: dict) -> str | None:
     return None
 
 
+def _is_mid_senior(value: object) -> bool:
+    """True for LinkedIn's Mid-Senior label. That label is not Senior."""
+    key = " ".join(_text(value).casefold().replace("-", " ").split())
+    return key in {"mid senior", "mid senior level"}
+
+
 def infer_level(title: object, job_level: object, signals: dict | None = None) -> str:
-    """Entry, Senior, or Unknown.
+    """Entry, Mid-Senior, Senior, or Unknown.
 
     A level sent by the site wins. Otherwise the title is checked.
     Words such as intern, senior, staff, and principal are whole words,
     so intern does not match internal and staff does not match staffing.
     The same level words in the starter languages count too.
     Entry and senior together stay Unknown.
+    Mid-Senior from the site stays Mid-Senior. The word senior inside
+    that label is not treated as a senior role.
     """
     table = load_signals() if signals is None else signals
+    if _is_mid_senior(job_level):
+        return "Mid-Senior"
     stated = _matched_level(job_level, table)
     if stated is not None:
         return stated or "Unknown"
@@ -435,10 +456,39 @@ def _sentences(text: object) -> list[str]:
     return pieces
 
 
-def _yes_hits(words: list[str], phrase: str) -> tuple[bool, bool]:
+def _phrase_spans(words: list[str], phrase: str) -> list[tuple[int, int]]:
+    """Start and end indexes of each consecutive match of phrase in words."""
+    needles = normalise(phrase)
+    width = len(needles)
+    if not needles or width > len(words):
+        return []
+    spans = []
+    for start in range(len(words) - width + 1):
+        window = words[start : start + width]
+        if all(_same_visa_token(token, needle) for token, needle in zip(window, needles)):
+            spans.append((start, start + width))
+    return spans
+
+
+def _same_visa_token(token: str, needle: str) -> bool:
+    if needle.endswith("*"):
+        prefix = needle[:-1]
+        return bool(prefix) and token.startswith(prefix)
+    return token == needle
+
+
+def _overlaps(span: tuple[int, int], others: list[tuple[int, int]]) -> bool:
+    start, end = span
+    return any(start < other_end and other_start < end for other_start, other_end in others)
+
+
+def _yes_hits(
+    words: list[str], phrase: str, blocked: list[tuple[int, int]] | None = None
+) -> tuple[bool, bool]:
     """Whether one yes-phrase is cancelled here, and whether it stands.
 
     A negation word in the six words before the phrase cancels that hit.
+    A yes-phrase that sits inside a refusal phrase is not sponsorship.
     words are already normalised.
     """
     needles = normalise(phrase)
@@ -447,16 +497,34 @@ def _yes_hits(words: list[str], phrase: str) -> tuple[bool, bool]:
         return False, False
     negated = False
     clear = False
-    for start in range(len(words) - width + 1):
-        window = " ".join(words[start : start + width])
-        if not sequence_matches(window, phrase):
+    blocked = blocked or []
+    for start, end in _phrase_spans(words, phrase):
+        if _overlaps((start, end), blocked):
+            negated = True
             continue
         earlier = words[max(0, start - 6) : start]
-        if any(token in _VISA_NEGATION for token in earlier):
+        later = words[end : end + 4]
+        if any(token in _VISA_NEGATION for token in earlier) or _negated_after(later):
             negated = True
         else:
             clear = True
     return negated, clear
+
+
+def _negated_after(later: list[str]) -> bool:
+    """True when the words right after a yes-phrase cancel it.
+
+    "visa sponsorship is not available" is a refusal. A later "not" in
+    another clause, such as "relocation not included", is left alone
+    unless it sits next to the sponsorship phrase.
+    """
+    if not later:
+        return False
+    if later[0] in _VISA_NEGATION:
+        return True
+    if later[0] in {"is", "are", "was", "were", "be"} and len(later) > 1 and later[1] in _VISA_NEGATION:
+        return True
+    return False
 
 
 def detect_visa(text: object, signals: dict | None = None) -> str:
@@ -471,11 +539,14 @@ def detect_visa(text: object, signals: dict | None = None) -> str:
     denied = False
     offered = False
     for sentence in _sentences(text):
+        words = normalise(sentence)
+        blocked = []
         if any(sequence_matches(sentence, phrase) for phrase in table["visa_no"]):
             denied = True
-        words = normalise(sentence)
+            for phrase in table["visa_no"]:
+                blocked.extend(_phrase_spans(words, phrase))
         for phrase in table["visa_yes"]:
-            negated, clear = _yes_hits(words, phrase)
+            negated, clear = _yes_hits(words, phrase, blocked)
             denied = denied or negated
             offered = offered or clear
     if denied and offered:

@@ -76,6 +76,7 @@ def test_row_from_hit_maps_jobspy_fields():
     assert row["source"] == "indeed"
     assert row["url"] == "https://it.indeed.com/viewjob?jk=abc"
     assert row["description"] == "Own the roadmap."
+    assert row["_full_description"] == "Own the roadmap."
     assert row["role_searched"] == "Product Manager"
     assert row["place_searched"] == "Milan, Italy"
 

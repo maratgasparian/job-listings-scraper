@@ -349,7 +349,9 @@ def _load_filters(raw: dict) -> Filters:
     for item in _text_list(block.get("levels")):
         name = canonical_level(item)
         if not name:
-            raise ValueError(f"Unknown level '{item}'. Choose from: Entry, Senior, Unknown.")
+            raise ValueError(
+                f"Unknown level '{item}'. Choose from: Entry, Mid-Senior, Senior, Unknown."
+            )
         if name not in levels:
             levels.append(name)
     languages = []

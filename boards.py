@@ -45,6 +45,7 @@ from listings import (
     clean_text,
     date_text,
     excluded_region,
+    plain_text,
     roles_for_title,
     snippet,
     title_is_excluded,
@@ -341,6 +342,7 @@ def filter_board_jobs(
             "source_type": source_type,
             "url": clean_text(job.get("url")),
             "description": snippet(description, settings.snippet_characters),
+            "_full_description": plain_text(description),
             "role_searched": "; ".join(roles),
             "place_searched": place,
         }
