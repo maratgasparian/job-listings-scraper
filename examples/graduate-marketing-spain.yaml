@@ -3,7 +3,8 @@
 # The filter keeps Entry and Unknown levels and leaves Senior out.
 # To try this search:
 #     cp examples/graduate-marketing-spain.yaml config.yaml
-#     python scrape.py
+#     .venv/bin/python scrape.py
+#     On Windows: .venv\Scripts\python.exe scrape.py
 # ============================================================
 
 roles:

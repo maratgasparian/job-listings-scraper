@@ -84,7 +84,19 @@ COLUMN_WIDTHS = {
     "O": 12,
     "P": 28,
     "Q": 46,
+    "R": 28,
+    "S": 32,
 }
+
+
+def _apply_column_widths(sheet, header_count: int) -> None:
+    """Set an explicit width for every exported header column."""
+    for index in range(1, header_count + 1):
+        letter = get_column_letter(index)
+        width = COLUMN_WIDTHS.get(letter)
+        if width is None:
+            raise RuntimeError(f"No Excel column width configured for column {letter}")
+        sheet.column_dimensions[letter].width = width
 
 
 class SeenMemory:
@@ -481,8 +493,7 @@ def _write_excel(rows: list[dict], path: Path, place_names: list[str] | None = N
     sheet.auto_filter.ref = f"A1:{last_column}{last_row}"
     sheet.freeze_panes = "A2"
     sheet.row_dimensions[1].height = 22
-    for letter, width in COLUMN_WIDTHS.items():
-        sheet.column_dimensions[letter].width = width
+    _apply_column_widths(sheet, len(headers))
     sheet.page_setup.orientation = "landscape"
     sheet.page_setup.fitToPage = True
     sheet.page_setup.fitToWidth = 1
@@ -503,10 +514,13 @@ def _write_excel(rows: list[dict], path: Path, place_names: list[str] | None = N
         "Salary is the pay range when the source gave one, such as 40,000–50,000 EUR/year. A blank cell means the source did not say.",
         "A minimum salary in the config compares a known yearly amount only. Monthly pay is multiplied by 12 and hourly pay by 2,080. Rows with no salary are kept.",
         "Job type is Full-time, Part-time, Contract, Internship, or Temporary when the source says. Remote is Yes, No, or Unknown.",
-        "Level is Entry, Senior, or Unknown. It uses the source's level when there is one, otherwise words in the title.",
+        "Level is Entry, Mid-Senior, Senior, or Unknown. It uses the source's level when there is one, otherwise words in the title.",
         "Languages lists languages the description appears to require. Visa is No sponsorship, Sponsorship offered, or Unknown. Both are guessed from the text, not confirmed by the employer.",
         "Visa fit and Language fit use your answers. Sponsorship mentioned is shaded green. A job that says it will not sponsor, that needs a language you did not list, or whose posting is in another language, is shaded red and sorted last. Those rows are removed only when you choose to hide jobs that do not fit.",
         "Source type is company site, job board, remote board, or aggregator. Sort or filter that column to see the less crowded sources first. Company site means the company's own careers page. Job board means a country or startup board.",
+        "Jobs sheet columns, in order: "
+        + ", ".join(label for _, label in OUTPUT_FIELDS)
+        + ".",
         "Ready search links for sites this program does not read are written to output/links.md.",
         "The same title at the same company on two sites is kept once. Two different links on the same site stay as two rows. The company site link is kept when a board lists the same role.",
         "Data sources: the company career pages and job boards you turned on, including Indeed and LinkedIn when they are enabled. Listings from Remote OK are included under their terms. Credit Remote OK: https://remoteok.com",

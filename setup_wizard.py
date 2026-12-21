@@ -1,7 +1,8 @@
 """Ask a few plain questions and write config.yaml.
 
-Run it directly, or use `python scrape.py --setup`.
-No Python knowledge is required.
+Run it directly, or use `.venv/bin/python scrape.py --setup`
+(`.venv\\Scripts\\python.exe scrape.py --setup` on Windows).
+No Python knowledge is required. No account or API key is needed.
 """
 
 from __future__ import annotations
@@ -24,16 +25,27 @@ from source_map import auto_words, chosen_sources, recommend
 from synonyms import suggestions_for
 
 
-HEADER = """# Created by the setup wizard.
-# To change this search, run:  python scrape.py --setup
-# You can also edit this file, then run:  python scrape.py
-#
-# The search writes output/shortlist.xlsx. Open the Top-N sheet.
-# That is the short list. output/jobs.xlsx is the full search.
-# shortlist.enabled below is true. Set it to false to turn the short list off.
-# To change what it keeps, see the README. You only add the lines you want to change.
+def python_command() -> str:
+    """The project Python a beginner should copy on this computer."""
+    if sys.platform == "win32":
+        return r".venv\Scripts\python.exe"
+    return ".venv/bin/python"
 
-"""
+
+def config_header() -> str:
+    """Comment block written at the top of config.yaml."""
+    python = python_command()
+    return (
+        "# Created by the setup wizard.\n"
+        f"# To change this search, run:  {python} scrape.py --setup\n"
+        f"# You can also edit this file, then run:  {python} scrape.py\n"
+        "#\n"
+        "# The search writes output/shortlist.xlsx. Open the Top-N sheet.\n"
+        "# That is the short list. output/jobs.xlsx is the full search.\n"
+        "# shortlist.enabled below is true. Set it to false to turn the short list off.\n"
+        "# To change what it keeps, see the README. You only add the lines you want to change.\n"
+        "\n"
+    )
 
 SOURCE_NOTES = """Which websites should we search?
 Press Enter (or type: any) and we pick the best mix for your country and job. This is the recommended choice.
@@ -1148,7 +1160,7 @@ def write_config(path: Path, data: dict) -> bool:
         allow_unicode=True,
         default_flow_style=False,
     )
-    path.write_text(HEADER + body, encoding="utf-8")
+    path.write_text(config_header() + body, encoding="utf-8")
     return backed_up
 
 
@@ -1180,7 +1192,10 @@ def _finish_sources(io: IO, sources: set[str], indeed_ok: bool, places: list[dic
 
 def _ask_and_save(path: Path, io: IO, run_search) -> int:
     io.say("Answer a few questions. This writes config.yaml for your job search.")
-    io.say("You do not need to edit any code. Press Enter to accept a choice shown in [brackets].")
+    io.say(
+        "No account or API key is needed, and you do not need to edit any code. "
+        "Press Enter to accept a choice shown in [brackets]."
+    )
     while True:
         roles = ask_roles(io)
         place = ask_place(io)
@@ -1243,6 +1258,7 @@ def _ask_and_save(path: Path, io: IO, run_search) -> int:
         io.say("Search for jobs now? The first run can take several minutes.")
         if not io.yes_no("Search now?", default=True):
             io.say(f"Not searching yet. Next time just double-click {launcher_name()}.")
+            io.say(f"You can also run: {python_command()} scrape.py")
             return 0
         io.say("Starting the search. Leave this window open.")
         if run_search is None:

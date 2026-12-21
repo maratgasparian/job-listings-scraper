@@ -2,7 +2,8 @@
 # Example: Software Engineer in Berlin, and remote jobs in Germany.
 # To try this search, copy the file and run the scraper:
 #     cp examples/berlin-software-engineer.yaml config.yaml
-#     python scrape.py
+#     .venv/bin/python scrape.py
+#     On Windows: .venv\Scripts\python.exe scrape.py
 # You do not need to edit any Python files.
 # ============================================================
 

@@ -1935,27 +1935,30 @@ def _fill_job_sheet(sheet, rows, header_fill, header_font, body_font, alignment,
                 cell.fill = fill
         sheet.row_dimensions[row_number].height = 36
     widths = {
-        "A": 8,
-        "B": 10,
-        "C": 62,
-        "D": 40,
-        "E": 28,
-        "F": 32,
-        "G": 28,
-        "H": 14,
-        "I": 16,
-        "J": 42,
-        "K": 22,
-        "L": 12,
-        "M": 22,
-        "N": 22,
-        "O": 42,
-        "P": 16,
-        "Q": 20,
-        "R": 55,
+        "Rank": 8,
+        "Score": 10,
+        "Reason": 62,
+        "Title": 40,
+        "Company": 28,
+        "Location": 32,
+        "Place searched": 28,
+        "Date posted": 14,
+        "Source": 16,
+        "URL": 42,
+        "Role searched": 22,
+        "Level": 12,
+        "Languages": 22,
+        "Visa": 22,
+        "Description status": 42,
+        "Required years": 16,
+        "Detected language": 20,
+        "Description": 55,
     }
-    for letter, width in widths.items():
-        sheet.column_dimensions[letter].width = width
+    for index, label in enumerate(_SHEET_COLUMNS, start=1):
+        width = widths.get(label)
+        if width is None:
+            raise RuntimeError(f"No Excel column width configured for {label}")
+        sheet.column_dimensions[get_column_letter(index)].width = width
     sheet.freeze_panes = "A2"
     sheet.auto_filter.ref = f"A1:{get_column_letter(len(_SHEET_COLUMNS))}{max(1, sheet.max_row)}"
     sheet.page_setup.orientation = "landscape"

@@ -3,7 +3,8 @@
 # English and French titles are both listed.
 # To try this search:
 #     cp examples/accountant-toronto-canada.yaml config.yaml
-#     python scrape.py
+#     .venv/bin/python scrape.py
+#     On Windows: .venv\Scripts\python.exe scrape.py
 # ============================================================
 
 roles:

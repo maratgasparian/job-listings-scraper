@@ -6,7 +6,8 @@
 # that say worldwide, anywhere, or global, plus that country.
 # To try this search:
 #     cp examples/remote-customer-support-worldwide.yaml config.yaml
-#     python scrape.py
+#     .venv/bin/python scrape.py
+#     On Windows: .venv\Scripts\python.exe scrape.py
 # ============================================================
 
 roles:

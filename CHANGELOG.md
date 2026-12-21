@@ -20,12 +20,17 @@
 
 ### Changed
 
+- Beginner copy-paste commands in the README, examples, generated `config.yaml` header, and script help use `.venv/bin/python`, or `.venv\Scripts\python.exe` on Windows.
+- The setup wizard says that no account or API key is needed, and if you skip the search it names both the launcher and the venv Python command.
 - The normal command no longer offers `--daily`. A search does not commit or push.
 - Publishing the seen-jobs file is a separate script, `examples/automation/daily_git_commit.py`. It refuses to push unless `config.yaml` opts in with `daily_git.enabled` and `daily_git.i_understand_this_is_public_if_repo_is_public`.
 - The sample spreadsheet is made up, and it includes salary, job type, remote, level, languages, and visa.
 
 ### Fixed
 
+- Excel column widths now cover every Jobs column, including Visa fit and Language fit. Shortlist sheets keep an explicit width on every header column.
+- The README output table and the Excel About sheet list the same Jobs columns as the workbook, including Visa fit, Language fit, job board, and Mid-Senior.
+- README screenshot captions no longer call the real pictures placeholders, and the setup-wizard description matches the questions the wizard asks.
 - A city search drops an Indeed, LinkedIn, or company-page posting that names a different city in the same country. Local spellings such as Milano and Milan still match. A posting that only names the country, and a remote posting, stay.
 - Russia and US locations are recognised from local names, `ru`, and US state abbreviations. `exclude_countries` uses the same rules.
 - LinkedIn description fetches wait longer after HTTP 429 and do not open a page the search already saved in full. A block is still not retried.

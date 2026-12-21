@@ -3,7 +3,8 @@
 # Dutch titles are included so a local posting is not missed.
 # To try this search:
 #     cp examples/nurse-netherlands.yaml config.yaml
-#     python scrape.py
+#     .venv/bin/python scrape.py
+#     On Windows: .venv\Scripts\python.exe scrape.py
 # ============================================================
 
 roles:

@@ -7,9 +7,11 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 
-from listings import identity_keys, listing_key
+from listings import OUTPUT_FIELDS, identity_keys, listing_key
 from save_results import (
+    COLUMN_WIDTHS,
     SEEN_TTL_DAYS,
     SeenMemory,
     load_seen,
@@ -91,6 +93,10 @@ def test_write_outputs_creates_csv_and_excel_with_friendly_headers(tmp_path):
     assert "guessed from the text" in about
     assert "Data sources" in about
     assert "https://remoteok.com" in about
+    for _key, label in OUTPUT_FIELDS:
+        assert label in about
+    assert "Mid-Senior" in about
+    assert "job board" in about
 
 
 def test_new_columns_show_salary_and_pass_through_safe_cell(tmp_path):
@@ -198,6 +204,37 @@ def test_seen_file_round_trip(tmp_path):
     saved = json.loads(path.read_text(encoding="utf-8"))
     assert saved["seen_keys"] == [listing_key(row)]
     assert listing_key(row) in saved["seen_on"]
+
+
+def _header_widths(sheet):
+    """Return (letter, header, width) for every non-empty header cell."""
+    found = []
+    for index, cell in enumerate(sheet[1], start=1):
+        if cell.value in (None, ""):
+            continue
+        letter = get_column_letter(index)
+        found.append((letter, cell.value, sheet.column_dimensions[letter].width))
+    return found
+
+
+def test_jobs_workbook_sets_an_explicit_width_for_every_header_column(tmp_path):
+    excel_path = tmp_path / "jobs.xlsx"
+    write_outputs([_row()], tmp_path / "jobs.csv", excel_path)
+    workbook = load_workbook(excel_path)
+    jobs = workbook["Jobs"]
+    headers = [cell.value for cell in jobs[1]]
+    assert headers[-2:] == ["Visa fit", "Language fit"]
+    for letter, header, width in _header_widths(jobs):
+        assert letter in COLUMN_WIDTHS, f"Jobs column {letter} ({header}) has no configured width"
+        assert width == COLUMN_WIDTHS[letter], (
+            f"Jobs column {letter} ({header}) width {width} != {COLUMN_WIDTHS[letter]}"
+        )
+        assert width != 13, f"Jobs column {letter} ({header}) is still the Excel default width"
+    assert COLUMN_WIDTHS["R"] > 13
+    assert COLUMN_WIDTHS["S"] > 13
+    about = workbook["About this file"]
+    assert about.column_dimensions["A"].width is not None
+    assert about.column_dimensions["A"].width >= 80
 
 
 def test_last_run_records_per_source_failures_and_keeps_existing_fields(tmp_path):

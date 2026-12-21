@@ -44,7 +44,7 @@ Those paths are already in `.gitignore`. Do not force-add them. The optional scr
 `sample/` is a made-up file, generated with no network:
 
 ```bash
-python tools/make_sample.py
+.venv/bin/python tools/make_sample.py
 ```
 
 Regenerate it when the spreadsheet columns change.

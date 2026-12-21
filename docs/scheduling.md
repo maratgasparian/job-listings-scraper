@@ -4,7 +4,7 @@ This runs the normal search on your computer. It writes `output/jobs.xlsx` and d
 
 Run the program once by hand first, so `config.yaml` and `.venv` already exist. Then schedule that same start file.
 
-The pictures below are placeholders. Replace each file with a screenshot of your own screen, and do not include a real job search in the picture.
+The pictures below show the scheduling screens. Do not include a real job search in a screenshot you add later.
 
 ## Windows Task Scheduler
 
@@ -24,7 +24,7 @@ This starts `start.bat` every day.
 
 If you want the task to finish with nobody at the keyboard, set the program to `C:\Windows\System32\cmd.exe` and the arguments to `/c "start.bat < nul"`. Keep **Start in** as the project folder. The `< nul` part lets `pause` finish.
 
-![Placeholder: the Create Basic Task window, with start.bat as the program](img/windows-task-scheduler.png)
+![The Create Basic Task window, with start.bat as the program](img/windows-task-scheduler.png)
 
 ## Mac: Calendar
 
@@ -35,7 +35,7 @@ This opens `start.command` in Terminal, the same as a double-click.
 3. Add an alert. Choose **Custom**, then **Open file**, and select `start.command` in the project folder.
 4. Save the event. At that time Terminal opens and the search runs. Press Enter when it asks, to close the window.
 
-![Placeholder: a daily Calendar event whose alert opens start.command](img/macos-calendar.png)
+![A daily Calendar event whose alert opens start.command](img/macos-calendar.png)
 
 ## Mac: launchd
 
@@ -98,7 +98,7 @@ Cron runs `start.sh`. There is no keyboard, so the final "Press Enter" line fini
 
 `output/` is gitignored. The log stays on your computer.
 
-![Placeholder: a terminal showing crontab -l with the daily line](img/linux-cron.png)
+![A terminal showing crontab -l with the daily line](img/linux-cron.png)
 
 ## What this does not do
 

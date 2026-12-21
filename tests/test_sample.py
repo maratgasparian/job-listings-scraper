@@ -39,7 +39,16 @@ def test_checked_in_sample_matches_the_fixture():
     csv_path = Path(__file__).resolve().parents[1] / "sample" / "jobs.csv"
     text = csv_path.read_text(encoding="utf-8-sig")
     header = text.splitlines()[0]
-    for label in ("Salary", "Job type", "Remote", "Level", "Languages", "Visa"):
+    for label in (
+        "Salary",
+        "Job type",
+        "Remote",
+        "Level",
+        "Languages",
+        "Visa",
+        "Visa fit",
+        "Language fit",
+    ):
         assert label in header
     assert "milan" not in text.casefold()
     for row in module.sample_rows():

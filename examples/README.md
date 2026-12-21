@@ -2,7 +2,7 @@
 
 These files are examples. The program does not read them on its own.
 
-A fresh copy of this project has no `config.yaml`. The first time you run `python scrape.py`, or double-click the start file, it asks a few questions and writes `config.yaml` for you.
+A fresh copy of this project has no `config.yaml`. The first time you run `.venv/bin/python scrape.py` (`.venv\Scripts\python.exe scrape.py` on Windows), or double-click the start file, it asks a few questions and writes `config.yaml` for you.
 
 To try a ready-made search instead, copy one of these files into the project folder:
 
@@ -14,7 +14,7 @@ cp examples/berlin-software-engineer.yaml config.yaml
 cp examples/nurse-netherlands.yaml config.yaml
 ```
 
-Then run `python scrape.py`. On a Mac, `python` is often missing, so use `.venv/bin/python scrape.py` after the start script has created `.venv`. On Windows, use `.venv\Scripts\python scrape.py`.
+Then run `.venv/bin/python scrape.py` after the start script has created `.venv`. On Windows, use `.venv\Scripts\python.exe scrape.py`.
 
 Every search also writes `output/shortlist.xlsx`. Open the Top-N sheet. These example files do not need a `shortlist:` block. The shortlist is on unless you set `enabled: false`.
 
