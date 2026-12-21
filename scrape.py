@@ -600,7 +600,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--menu",
         action="store_true",
-        help="Ask whether to search or make a CV. A double-click does this when a terminal is open.",
+        help="Ask whether to search or make a CV. A double-click searches and does not show this menu.",
     )
     parser.add_argument(
         "--shortlist",
@@ -641,7 +641,7 @@ def main(argv: list[str] | None = None) -> int:
             return _run_interview(args, project_dir)
         if args.cv:
             return _run_cv(args, project_dir)
-        if _offer_menu(argv, args):
+        if args.menu:
             return _run_menu(args, project_dir)
         config_path = Path(args.config)
         if args.setup or not config_path.exists():
@@ -667,19 +667,6 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         print("Stopped. Results collected so far were not saved.")
         return 130
-
-
-def _offer_menu(argv, args) -> bool:
-    """Ask what to do on a double-click. A scheduled run has no terminal, so it searches."""
-    if args.cv or args.setup or args.cv_interview:
-        return False
-    if args.menu:
-        return True
-    if argv is not None:
-        return False
-    if not sys.stdin.isatty():
-        return False
-    return Path(args.config).exists()
 
 
 def _cv_paths(args, project_dir: Path):

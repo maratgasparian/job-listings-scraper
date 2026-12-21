@@ -20,6 +20,8 @@
 
 ### Changed
 
+- The beginner path, double-click launchers, and README now cover the job search and shortlist only. The CV generator stays available from the command line (`--cv`, `--cv-interview`, `--menu`).
+- Career-page setup notes treat every employer the same way. One hiring system still needs no token.
 - Beginner copy-paste commands in the README, examples, generated `config.yaml` header, and script help use `.venv/bin/python`, or `.venv\Scripts\python.exe` on Windows.
 - The setup wizard says that no account or API key is needed, and if you skip the search it names both the launcher and the venv Python command.
 - The normal command no longer offers `--daily`. A search does not commit or push.
@@ -45,6 +47,11 @@
 - Two different links on the same site stay as two rows. The same role on Indeed and LinkedIn is still one row. Entries in `data/seen_jobs.json` older than 90 days are forgotten.
 - GitHub Actions can import the project modules when it runs `pytest -q`. `pythonpath = ["."]` in `pyproject.toml` puts the repo root on the import path.
 - The setup wizard names the launcher for this computer: `start.bat` on Windows, `start.command` on macOS, and `start.sh` on Linux. Tests read the executable bit of `start.sh` and `start.command` from the mode git recorded, so that check works on Windows too.
+
+### Removed
+
+- The unused `daily.py` stub. Daily publishing stays in `examples/automation/daily_git_commit.py`.
+- Committed `benchmarks/results/after_prompt*` tuning runs. Those folders are gitignored.
 
 ### Security
 

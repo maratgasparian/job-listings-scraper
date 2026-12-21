@@ -24,3 +24,4 @@ profile/cv_profile.yaml
 profile/photo.*
 
 benchmarks/results/*/raw/
+benchmarks/results/after_prompt*/
