@@ -12,7 +12,7 @@ Nothing in this feature calls a paid service. The optional model path uses an en
 
 ### Interview
 
-`python scrape.py --cv-interview` asks plain questions and writes `profile/cv_profile.yaml`. The same questions are menu item "I don't have a CV yet - help me make one" in the launcher (`start.sh`, `start.bat`, and `start.command` run that menu when a terminal is open). Choosing "Make a CV" when the profile file is missing offers the interview before it asks which job to tailor.
+`.venv/bin/python scrape.py --cv-interview` asks plain questions and writes `profile/cv_profile.yaml`. On Windows, use `.venv\Scripts\python.exe scrape.py --cv-interview`. The same questions are menu item "I don't have a CV yet - help me make one" in the launcher (`start.sh`, `start.bat`, and `start.command` run that menu when a terminal is open). Choosing "Make a CV" when the profile file is missing offers the interview before it asks which job to tailor.
 
 Every section can be skipped with Enter. `no work experience yet` leaves paid work empty and still writes a valid profile. Volunteering, school or university projects, and informal or family work are stored as experience only when the person types an organisation, a title, and one fact. Studies need a school or university. A skill can include where they used it. A language answer is a number from 1 to 6 (or the phrase next to that number) and is stored as one CEFR level: 1 is A1, 2 is A2, 3 is B1, 4 is B2, 5 is C1, 6 is C2. The file contains the words the person typed. It does not contain sample employers, dates, or skills. An existing profile is left in place unless they confirm the overwrite.
 
@@ -170,10 +170,10 @@ The cover letter names the vacancy (title and company from the job row) and then
 ## Command
 
 ```bash
-python scrape.py --cv-interview
-python scrape.py --cv 1
-python scrape.py --cv 1 --format us_resume
-python scrape.py --cv https://example.com/jobs/nurse --format de_lebenslauf --cover-letter
+.venv/bin/python scrape.py --cv-interview
+.venv/bin/python scrape.py --cv 1
+.venv/bin/python scrape.py --cv 1 --format us_resume
+.venv/bin/python scrape.py --cv https://example.com/jobs/nurse --format de_lebenslauf --cover-letter
 ```
 
 `--cv-interview` writes the profile. `--format` is optional. When it is omitted, the job location chooses a preset from the YAML files in `cv_templates/presets/`. Passing `--format` uses that file instead. An unknown id prints the formats currently in the folder.

@@ -10,16 +10,13 @@ No coding needed. The spreadsheet stays on your computer.
 
 ## Screenshots
 
-These pictures are placeholders. Replace the files with captures from your own computer. Do not commit a spreadsheet that contains a real person's job search.
-
 ![The spreadsheet of matching jobs](docs/img/spreadsheet.png)
+
+The Jobs sheet from the made-up sample spreadsheet. Each row is one posting. Do not commit a spreadsheet that contains a real person's job search.
 
 ![The setup questions](docs/img/wizard.gif)
 
-To capture them:
-
-1. `docs/img/spreadsheet.png` — run a search, open `output/jobs.xlsx`, and take a screenshot of the Jobs sheet. Crop out anything you would not want public.
-2. `docs/img/wizard.gif` — run `python scrape.py --setup` and record the questions. A short GIF, or a still image, is enough. If you save a PNG instead, change the link above to that file name.
+The setup wizard asking which job titles to search. Start it with `.venv/bin/python scrape.py --setup`, or `.venv\Scripts\python.exe scrape.py --setup` on Windows.
 
 ## How it works
 
@@ -86,18 +83,31 @@ The first time, it creates a private folder named `.venv` and installs the tools
 
 ### Step 4. Answer the questions
 
-It asks, one at a time:
+The setup wizard asks one question at a time and writes `config.yaml`. No account or API key is needed. Press Enter to accept a choice shown in `[brackets]`, or to skip an optional question.
 
-- which job titles you want (for example `Project Manager, Product Manager`)
-- which city and country (for example `Berlin, Germany` or `Milano, Italia`; local names such as `Милано` are understood)
-- whether to include remote jobs, and in which country
-- extra words that must appear in the title (you can leave this blank)
-- which websites to use. Press Enter, or type `any`, and the program picks a mix for your country and job. Or type numbers: `1` company career pages, `2` country and startup boards, `3` remote boards, `4` Indeed, `5` LinkedIn. The old numbers were 1 Indeed, 2 LinkedIn, 3 remote boards, 4 company career pages.
-- company career pages, which you can skip. Paste a careers-page address, or press Enter. If you do not know the hiring system, press Enter and that company is skipped.
+It asks, in this order:
+
+- which job titles you want (for example `Project Manager, Product Manager`). A Russian title can be offered in English.
+- which place to search: a city and country, a country on its own, or `Remote` (for example `Berlin, Germany` or `Milano, Italia`; local names such as `Милано` are understood)
+- whether to include remote jobs, and in which country or region
+- whether to also accept common local titles, when the starter list has some for that country
+- whether to keep every result, including titles that do not match
+- extra words that also count as a title match (you can leave this blank)
+- words that should reject a job title (you can leave this blank)
+- whether to keep only certain job types
+- whether to hide senior roles
+- whether you need a visa or work permit (press Enter to skip)
+- which languages you can work in (press Enter to skip)
+- whether to hide jobs that clearly do not fit, asked only if you answered the visa or language question
+- which websites to use. Press Enter, or type `any`, and the program picks a mix for your country and job. Or type numbers: `1` company career pages, `2` country and startup boards, `3` remote boards, `4` Indeed, `5` LinkedIn.
+- company career pages, when that source is on. Paste a careers-page address, or press Enter to skip. If you do not know the hiring system, press Enter and that company is skipped.
+- how many Indeed and LinkedIn results to ask for (press Enter for 20)
+- how many days back to look (press Enter for 14)
+- whether to save the answers, then whether to search now
 
 Press Enter on the websites question for the recommended mix. Indeed and LinkedIn are still included, and they come last because those sites have the most applicants per job.
 
-A fresh download has no `config.yaml`, so the first run asks these questions and writes one. If you save a new search later, the old file is copied to `config.backup.yaml` first. Ready-made examples are in `examples/`.
+A fresh download has no `config.yaml`, so the first run asks these questions and writes one. The file starts with a comment that names `.venv/bin/python scrape.py --setup` (`.venv\Scripts\python.exe scrape.py --setup` on Windows). If you save a new search later, the old file is copied to `config.backup.yaml` first. Ready-made examples are in `examples/`.
 
 ### Step 5. Open the shortlist
 
@@ -152,7 +162,7 @@ Mac or Linux (on a Mac the `python` command is often missing, so use the one ins
 Windows:
 
 ```bat
-.venv\Scripts\python scrape.py --shortlist
+.venv\Scripts\python.exe scrape.py --shortlist
 ```
 
 Double-clicking `start.command` on a Mac, `start.bat` on Windows, or `start.sh` on Linux still does a normal search, and that search builds the shortlist for you.
@@ -163,14 +173,20 @@ To search once without the shortlist:
 .venv/bin/python scrape.py --no-shortlist
 ```
 
-On Windows, the same command is `.venv\Scripts\python scrape.py --no-shortlist`.
+On Windows, the same command is `.venv\Scripts\python.exe scrape.py --no-shortlist`.
 
 ### Make a CV for one job
 
 If you do not have a CV yet, start here. The program asks plain questions and writes `profile/cv_profile.yaml` from what you type. You can skip any section. `no work experience yet` is a complete answer and still produces a profile. The questions cover your name, contact details, a short summary in your own words, paid work, volunteering, studies, school or university projects, informal or family work, skills (and where you used them), languages, certifications, and links. Nothing is filled in for you. If a profile is already there, the program asks before replacing it.
 
 ```bash
-python scrape.py --cv-interview
+.venv/bin/python scrape.py --cv-interview
+```
+
+On Windows:
+
+```bat
+.venv\Scripts\python.exe scrape.py --cv-interview
 ```
 
 You can also copy `profile/cv_profile.example.yaml` to `profile/cv_profile.yaml` and edit the facts yourself. That file and `profile/photo.*` stay off git. The generator only uses those facts. It does not invent employers, dates, or skills.
@@ -178,7 +194,13 @@ You can also copy `profile/cv_profile.example.yaml` to `profile/cv_profile.yaml`
 After a search, tailor a CV to one saved job:
 
 ```bash
-python scrape.py --cv 1
+.venv/bin/python scrape.py --cv 1
+```
+
+On Windows:
+
+```bat
+.venv\Scripts\python.exe scrape.py --cv 1
 ```
 
 `1` is the first job in `output/jobs.csv`. You can pass a job URL instead. With no `--format`, the program suggests one from the job's country: the Netherlands uses `nl_cv`, Poland `pl_cv`, Spain `es_cv`, Canada `ca_resume`, the United States `us_resume`, and the same idea for the UK, Germany, Italy, and France. Remote or unknown places use `eu_europass` or `us_resume` from the region. `--format` overrides the suggestion. The formats are the files in `cv_templates/presets/`. The CV files land in `output/cv/`. The design, including what each country preset leaves out, is in [docs/cv-generator-design.md](docs/cv-generator-design.md).
@@ -228,24 +250,30 @@ Double-clicking the start file asks whether to search or make a CV, then runs th
 On Windows:
 
 ```bat
-.venv\Scripts\python scrape.py --setup
+.venv\Scripts\python.exe scrape.py --setup
 ```
 
 You can also delete `config.yaml` and double-click the start file again. Saving from the questions copies the previous file to `config.backup.yaml`.
 
 ## For developers
 
-A configurable Python program that collects public job postings for any profession and any location. Roles, cities, companies, and sources are set in `config.yaml`. Edit that file, or run `python scrape.py --setup`. The search code stays as it is.
+A configurable Python program that collects public job postings for any profession and any location. Roles, cities, companies, and sources are set in `config.yaml`. Edit that file, or run `.venv/bin/python scrape.py --setup` (`.venv\Scripts\python.exe scrape.py --setup` on Windows). The search code stays as it is.
 
 A fresh copy of this repository has no `config.yaml`, so the first run asks the setup questions. Ready-made searches for different professions and countries are in `examples/`. Copy one to `config.yaml` to try it. See [examples/README.md](examples/README.md).
 
 It reads public career pages and job boards. It does not log in, and it does not try to get past a block. Results land in a CSV file and an Excel file, and a shortlist is written next to them. The same title at the same company is kept once, and each row is marked new or already seen.
 
 ```bash
-python scrape.py
+.venv/bin/python scrape.py
 ```
 
-A made-up spreadsheet is in `sample/`. It was built by `tools/make_sample.py` from local fixtures, with no network and no real job search. Regenerate it with `python tools/make_sample.py`.
+On Windows:
+
+```bat
+.venv\Scripts\python.exe scrape.py
+```
+
+A made-up spreadsheet is in `sample/`. It was built by `tools/make_sample.py` from local fixtures, with no network and no real job search. Regenerate it with `.venv/bin/python tools/make_sample.py`.
 
 ## Quick start for any job
 
@@ -350,13 +378,14 @@ country: france
 
 ## Sources
 
-Sources are switched on or off in `config.yaml`. The spreadsheet column **Source type** is one of `company site`, `remote board`, or `aggregator`.
+Sources are switched on or off in `config.yaml`. The spreadsheet column **Source type** is one of `company site`, `job board`, `remote board`, or `aggregator`.
 
 | Source | Type | Why it is included |
 | --- | --- | --- |
 | Company career pages | company site | You apply on the company's own site, not in a crowded board inbox. The list is optional. Leave it empty, or add the employers you want. |
 | We Work Remotely | remote board | The public all-jobs feed, unless you list `categories` on that source. A posting is kept when it is open in your country or region. |
 | Remote OK | remote board | Public remote jobs, kept when they match your country or region. Listings from [Remote OK](https://remoteok.com) are included when they pass that filter. |
+| Country and startup boards, such as Arbeitnow | job board | Used when the recommended mix, or source `2`, turns that board on for your country. |
 | Indeed and LinkedIn | aggregator | These follow `roles` and `locations`. For most searches they are enough on their own. |
 
 Remotive and Working Nomads are in the config and switched off. When they were tested against the example roles, they did not return matching jobs.
@@ -377,27 +406,39 @@ pip install -r requirements.txt
 
 On Windows, create the environment with `py -m venv .venv` and activate it with `.venv\Scripts\activate`.
 
-After you clone the repository, run `python scrape.py --setup` or edit `config.yaml` for your roles and location, then run `python scrape.py`. If `config.yaml` is missing, `python scrape.py` asks the setup questions instead of stopping.
+After you clone the repository, run `.venv/bin/python scrape.py --setup` or edit `config.yaml` for your roles and location, then run `.venv/bin/python scrape.py`. If `config.yaml` is missing, that command asks the setup questions instead of stopping. On Windows, use `.venv\Scripts\python.exe` in place of `.venv/bin/python`.
 
 ## Usage
 
 A normal run writes the full spreadsheet and, on that computer only, the daily files. It does not commit or upload anything.
 
 ```bash
-python scrape.py
+.venv/bin/python scrape.py
+```
+
+On Windows:
+
+```bat
+.venv\Scripts\python.exe scrape.py
 ```
 
 Answer the questions again and rewrite `config.yaml` with:
 
 ```bash
-python scrape.py --setup
+.venv/bin/python scrape.py --setup
+```
+
+On Windows:
+
+```bat
+.venv\Scripts\python.exe scrape.py --setup
 ```
 
 An existing `config.yaml` is copied to `config.backup.yaml` before it is replaced. `--setup` then offers to run the search.
 
 To run the search every day, follow [docs/scheduling.md](docs/scheduling.md). That uses `start.bat`, `start.command`, or cron. It does not publish your search.
 
-`python scrape.py` also writes three local files so the next run can tell what is new:
+A normal search also writes three local files so the next run can tell what is new:
 
 - `data/seen_jobs.json` — listings already collected
 - `output/new_jobs.csv` — only the rows that are new (header only when nothing is new)
@@ -413,7 +454,7 @@ Developers: `pip install -r requirements-dev.txt`, then `ruff check .` and `pyte
 
 ## Configuration
 
-Edit `config.yaml` (create it with `python scrape.py --setup`, or copy a file from `examples/`). Lines starting with `#` are comments. The files in `examples/` are complete searches for different jobs and countries. See [examples/README.md](examples/README.md).
+Edit `config.yaml` (create it with `.venv/bin/python scrape.py --setup`, or copy a file from `examples/`). On Windows, use `.venv\Scripts\python.exe scrape.py --setup`. Lines starting with `#` are comments. The files in `examples/` are complete searches for different jobs and countries. See [examples/README.md](examples/README.md).
 
 - `roles` — search phrases. Add or remove a line. Any job title works: engineer, teacher, nurse, analyst, or something else.
 - `title_keywords` — a posting is kept when its title contains one of these phrases. The keys should match `roles`. Set `require_title_match` to `false` to keep every result. If a role has no phrases, all of its results are kept.
@@ -432,7 +473,7 @@ Edit `config.yaml` (create it with `python scrape.py --setup`, or copy a file fr
 ```yaml
 filters:
   job_types: [Full-time, Internship]   # Full-time, Part-time, Contract, Internship, Temporary
-  levels: [Entry, Unknown]             # Entry, Senior, or Unknown
+  levels: [Entry, Unknown]             # Entry, Mid-Senior, Senior, or Unknown
   min_salary: 30000                    # yearly amount; monthly × 12, hourly × 2,080, weekly × 52, daily × 260
   exclude_title_words: [senior, lead]  # whole words, so lead does not match leader
   exclude_if_language_required: [German]  # English names: German, Dutch, Spanish, Polish, …
@@ -473,7 +514,7 @@ To add a company, match its careers address:
 | Location | City or remote, as the source wrote it |
 | Date posted | When the source says it was posted |
 | Source | Where it was found, for example `Satispay careers` or `indeed` |
-| Source type | `company site`, `remote board`, or `aggregator` |
+| Source type | `company site`, `job board`, `remote board`, or `aggregator` |
 | URL | Link to the posting. Clickable in Excel |
 | Description | A short snippet, not the full advert |
 | Role searched | Which role in `config.yaml` matched the title |
@@ -481,14 +522,19 @@ To add a company, match its careers address:
 | Salary | Pay range when the source gave one, such as `40,000–50,000 EUR/year`. Blank when it did not |
 | Job type | `Full-time`, `Part-time`, `Contract`, `Internship`, or `Temporary` when the source says |
 | Remote | `Yes`, `No`, or `Unknown` |
-| Level | `Entry`, `Senior`, or `Unknown`. From the source when it sends a level, otherwise from words in the title |
+| Level | `Entry`, `Mid-Senior`, `Senior`, or `Unknown`. From the source when it sends a level, otherwise from words in the title |
 | Languages | Languages the description appears to require. Guessed from the text |
 | Visa | `No sponsorship`, `Sponsorship offered`, or `Unknown`. Guessed from the text |
+| Visa fit | How the posting fits a visa answer: `Sponsorship mentioned`, `Says no sponsorship`, `Not stated`, or blank when that question was skipped |
+| Language fit | How the posting fits the languages you listed: `OK`, `Needs …`, `Posting in …`, `Not stated`, or blank when that question was skipped |
+
+The shortlist workbook `output/shortlist.xlsx` has three sheets. **Funnel** lists Stage, Listings, Share of start, and Share of previous. **Ranked** and **Top-N** use Rank, Score, Reason, Title, Company, Location, Place searched, Date posted, Source, URL, Role searched, Level, Languages, Visa, Description status, Required years, Detected language, and Description.
 
 Files:
 
-- `output/jobs.xlsx` — Excel, with filters and links
+- `output/jobs.xlsx` — Excel, with filters, links, and an About this file sheet
 - `output/jobs.csv` — the same rows, for Google Sheets
+- `output/shortlist.xlsx` — Funnel, Ranked, and Top-N
 - `output/new_jobs.csv` — new rows only
 - `output/last_run.json` — counts for the latest run
 

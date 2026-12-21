@@ -2,20 +2,24 @@
 
 Run it from the project folder, after the libraries are installed:
 
-    python scrape.py
+    .venv/bin/python scrape.py
+
+On Windows:
+
+    .venv\\Scripts\\python.exe scrape.py
 
 The first run asks a few questions and writes config.yaml.
 To change the search later:
 
-    python scrape.py --setup
+    .venv/bin/python scrape.py --setup
 
 To tailor a CV from one saved row:
 
-    python scrape.py --cv 1 --format us_resume
+    .venv/bin/python scrape.py --cv 1 --format us_resume
 
 To answer questions and write a profile when you do not have a CV yet:
 
-    python scrape.py --cv-interview
+    .venv/bin/python scrape.py --cv-interview
 """
 
 from __future__ import annotations

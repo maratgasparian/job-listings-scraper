@@ -99,7 +99,16 @@ def test_wizard_writes_a_config_from_answers(tmp_path):
     assert settings.exclude_keywords == ["senior", "intern"]
     assert f"Next time just double-click {launcher_name()}" in script.text
     assert "When you are ready, run: python scrape.py" not in script.text
-    assert "python scrape.py --setup" in config.read_text(encoding="utf-8")
+    header = config.read_text(encoding="utf-8")
+    python = (
+        r".venv\Scripts\python.exe"
+        if __import__("sys").platform == "win32"
+        else ".venv/bin/python"
+    )
+    assert f"{python} scrape.py --setup" in header
+    assert f"{python} scrape.py" in header
+    assert "\n# To change this search, run:  python scrape.py --setup\n" not in header
+    assert "No account or API key" in script.text
 
 
 def test_parse_place_accepts_a_country_a_city_or_remote():

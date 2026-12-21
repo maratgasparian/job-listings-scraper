@@ -5,7 +5,8 @@ WARNING: Only use with a PRIVATE repo; this publishes your job search history.
 If the repository is public, anyone can see the roles, cities, and listings
 from your search. The normal commands do not commit or push anything:
 
-    python scrape.py
+    .venv/bin/python scrape.py
+    .venv\\Scripts\\python.exe scrape.py
     start.bat
     start.command
 

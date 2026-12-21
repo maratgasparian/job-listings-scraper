@@ -6,6 +6,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 
 from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
 
 from boards import USER_AGENT
 from scrape import _run_search
@@ -325,6 +326,18 @@ def test_top_n_workbook_has_the_three_sheets_and_a_reason(tmp_path):
     assert "Starting listings: 2" in (tmp_path / "shortlist-funnel.log").read_text(encoding="utf-8")
     saved = (tmp_path / "shortlist-funnel.json").read_text(encoding="utf-8")
     assert '"stage": "Top-N"' in saved
+    for sheet_name in ("Funnel", "Ranked", "Top-N"):
+        sheet = book[sheet_name]
+        for index, cell in enumerate(sheet[1], start=1):
+            if cell.value in (None, ""):
+                continue
+            letter = get_column_letter(index)
+            width = sheet.column_dimensions[letter].width
+            assert width is not None, f"{sheet_name} column {letter} ({cell.value}) has no width"
+            assert width != 13, (
+                f"{sheet_name} column {letter} ({cell.value}) is still the Excel default width"
+            )
+            assert width >= 8, f"{sheet_name} column {letter} ({cell.value}) is too narrow: {width}"
 
 
 def test_cache_is_used_and_the_fetcher_is_not_called(tmp_path):
