@@ -6,8 +6,6 @@ from pathlib import Path
 
 import pytest
 
-import daily
-
 
 def _load_automation():
     path = (
@@ -61,11 +59,9 @@ def test_scrape_help_does_not_offer_daily(capsys):
     assert "--daily" not in capsys.readouterr().out
 
 
-def test_daily_module_refuses_to_push_even_with_the_opt_in(tmp_path):
-    with pytest.raises(RuntimeError, match="Refusing to push"):
-        daily.push_daily_commit(tmp_path, _opt_in())
-    with pytest.raises(RuntimeError, match="Refusing to commit"):
-        daily.commit_daily_files(tmp_path, message="no")
+def test_daily_stub_is_gone():
+    root = Path(__file__).resolve().parents[1]
+    assert not (root / "daily.py").exists()
 
 
 def test_git_push_lives_only_in_the_opt_in_script():

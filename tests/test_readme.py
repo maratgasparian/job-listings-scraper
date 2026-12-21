@@ -42,3 +42,16 @@ def test_readme_beginner_commands_use_the_venv_python():
             raise AssertionError(f"bare python command in README: {line}")
     assert ".venv/bin/python scrape.py" in text
     assert r".venv\Scripts\python.exe scrape.py" in text
+
+
+def test_readme_beginner_path_stays_on_search_and_shortlist():
+    text = README.read_text(encoding="utf-8")
+    beginner = text[text.index("## For beginners") : text.index("## For developers")]
+    folded = beginner.casefold()
+    assert "### make a cv" not in folded
+    assert "--cv" not in beginner
+    assert "cover-letter" not in folded
+    assert "cover letter" not in folded
+    assert "cv generator" not in folded
+    assert "shortlist.xlsx" in beginner
+    assert "daily.py" not in text

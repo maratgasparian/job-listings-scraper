@@ -41,7 +41,7 @@ Remote boards are read from their public feeds. When a result comes from Remote 
 
 ## Privacy
 
-A normal run keeps every file on your computer: the spreadsheet, the list of jobs already seen, `config.yaml`, and any CV profile. Nothing is uploaded. The CV generator does not send your photo, date of birth, or contact details anywhere unless you set your own model key, and even then those fields are left out of the request.
+A normal run keeps every file on your computer: the spreadsheet, the list of jobs already seen, and `config.yaml`. Nothing is uploaded.
 
 Do not commit `config.yaml`, `data/`, or `output/` to a public repository. Those files are your job search. Git already ignores them. An optional script can publish them, and it refuses to run unless you opt in. Read the warning in [examples/automation/daily_git_commit.py](examples/automation/daily_git_commit.py) before you consider it. Only use that script with a private repository.
 
@@ -175,38 +175,6 @@ To search once without the shortlist:
 
 On Windows, the same command is `.venv\Scripts\python.exe scrape.py --no-shortlist`.
 
-### Make a CV for one job
-
-If you do not have a CV yet, start here. The program asks plain questions and writes `profile/cv_profile.yaml` from what you type. You can skip any section. `no work experience yet` is a complete answer and still produces a profile. The questions cover your name, contact details, a short summary in your own words, paid work, volunteering, studies, school or university projects, informal or family work, skills (and where you used them), languages, certifications, and links. Nothing is filled in for you. If a profile is already there, the program asks before replacing it.
-
-```bash
-.venv/bin/python scrape.py --cv-interview
-```
-
-On Windows:
-
-```bat
-.venv\Scripts\python.exe scrape.py --cv-interview
-```
-
-You can also copy `profile/cv_profile.example.yaml` to `profile/cv_profile.yaml` and edit the facts yourself. That file and `profile/photo.*` stay off git. The generator only uses those facts. It does not invent employers, dates, or skills.
-
-After a search, tailor a CV to one saved job:
-
-```bash
-.venv/bin/python scrape.py --cv 1
-```
-
-On Windows:
-
-```bat
-.venv\Scripts\python.exe scrape.py --cv 1
-```
-
-`1` is the first job in `output/jobs.csv`. You can pass a job URL instead. With no `--format`, the program suggests one from the job's country: the Netherlands uses `nl_cv`, Poland `pl_cv`, Spain `es_cv`, Canada `ca_resume`, the United States `us_resume`, and the same idea for the UK, Germany, Italy, and France. Remote or unknown places use `eu_europass` or `us_resume` from the region. `--format` overrides the suggestion. The formats are the files in `cv_templates/presets/`. The CV files land in `output/cv/`. The design, including what each country preset leaves out, is in [docs/cv-generator-design.md](docs/cv-generator-design.md).
-
-Double-clicking the start file, once `config.yaml` exists, asks whether to search, make a CV, or get help writing a first one ("I don't have a CV yet - help me make one"). Choosing "Make a CV" when `profile/cv_profile.yaml` is missing offers those questions. Press Enter on the suggested format to accept it. Press Enter on the first menu to search. A scheduled run does not ask.
-
 ### FAQ
 
 **Python was not found, or `python` is not recognized**
@@ -241,7 +209,7 @@ See [docs/scheduling.md](docs/scheduling.md). That runs the same search on your 
 
 **How do I change the search later?**
 
-Double-clicking the start file asks whether to search or make a CV, then runs the search you already saved if you press Enter. To change the titles or the city, open a terminal in the project folder and run:
+Double-clicking the start file runs the search you already saved. To change the titles or the city, open a terminal in the project folder and run:
 
 ```bash
 .venv/bin/python scrape.py --setup
@@ -563,7 +531,6 @@ listings.py         Snippets, title filter, dedupe, and the new/seen flag.
 enrichment.py       Salary, job type, level, language, and visa.
 signals/            Word lists used to guess level, language, and visa from the text.
 save_results.py     CSV, Excel, the seen file, and the run summary.
-daily.py            Points at the optional private-repo script. It cannot push.
 docs/scheduling.md  How to run the search every day on your computer.
 tools/make_sample.py  Rebuilds the made-up spreadsheet in sample/.
 tests/              Checks that do not contact the job sites.

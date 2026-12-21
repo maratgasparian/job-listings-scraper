@@ -64,7 +64,7 @@ SYSTEM_NOTES = (
     "  workable       apply.workable.com/NAME",
     "  recruitee      NAME.recruitee.com",
     "  teamtailor     the full https address of the jobs.rss feed",
-    "  bendingspoons  only for Bending Spoons; leave the token empty",
+    "  bendingspoons  jobs.bendingspoons.com; leave the token empty",
 )
 
 # Remote areas Indeed cannot search as a country. LinkedIn can.
@@ -1081,12 +1081,12 @@ def ask_system(io: IO, name: str) -> str | None:
 def ask_token(io: IO, system: str, name: str) -> str | None:
     """The public token, or None when this company is skipped.
 
-    Bending Spoons has no token: Enter still adds it. Every other system
+    One careers system has no token: Enter still adds it. Every other system
     treats Enter or skip as a skip, and stops after three bad answers.
     """
     io.say("")
     if system == "bendingspoons":
-        io.say("Bending Spoons does not need a token. Press Enter.")
+        io.say("This careers page does not need a token. Press Enter.")
         raw = io.ask("Token: ").strip()
         if norm(raw) == "skip":
             _skip_company(io, name)
